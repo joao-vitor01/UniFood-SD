@@ -1,0 +1,58 @@
+{% extends 'cantina/base.html' %}
+{% block title %}UniFood - Cardápio Universitário{% endblock %}
+
+{% block content %}
+<div class="page-header" style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 15px;">
+    <div>
+        <span class="page-title">Cardápio do Dia</span>
+        <h1>Faça seu pedido</h1>
+        <p>Escolha seus itens e acompanhe a retirada no balcão.</p>
+    </div>
+    {% if meus_pedidos %}
+    <div style="background: #fff3e0; border: 1px solid #ffe0b2; padding: 12px 18px; border-radius: 8px;">
+        <span style="font-size: 13px; font-weight: 600; color: #e65100;">Seus pedidos em andamento:</span>
+        <div style="display: flex; gap: 10px; margin-top: 6px;">
+            {% for pedido in meus_pedidos %}
+                <span style="background: #ff9800; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">
+                    #{{ pedido.codigo_retirada }} ({{ pedido.get_status_display|default:pedido.status|title }})
+                </span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Listagem por Categorias -->
+<div style="display: flex; flex-direction: column; gap: 32px; margin-top: 24px;">
+    {% for categoria in categorias %}
+    <div>
+        <h2 style="font-size: 20px; font-weight: 700; color: #222; margin-bottom: 16px; border-bottom: 2px solid #eee; padding-bottom: 8px;">
+            {{ categoria.nome }}
+        </h2>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px;">
+            {% for produto in categoria.produto_set.all %}
+            <div style="background: white; border-radius: 10px; padding: 16px; border: 1px solid #e0e0e0; box-shadow: 0 2px 4px rgba(0,0,0,0.04); display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <h3 style="font-size: 16px; font-weight: 600; color: #111; margin: 0 0 6px 0;">{{ produto.nome }}</h3>
+                    <p style="font-size: 13px; color: #666; margin: 0 0 12px 0;">
+                        {{ produto.descricao|default:"Item fresco do dia preparado pela cantina." }}
+                    </p>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; border-top: 1px dashed #eee; padding-top: 10px;">
+                    <span style="font-size: 17px; font-weight: 700; color: #d94e1e;">R$ {{ produto.preco|floatformat:2 }}</span>
+                    <button class="btn-action btn-orange" style="padding: 6px 12px; font-size: 13px; cursor: pointer;">
+                        + Adicionar
+                    </button>
+                </div>
+            </div>
+            {% empty %}
+            <p style="font-size: 13px; color: #888;">Nenhum produto cadastrado nesta categoria.</p>
+            {% endfor %}
+        </div>
+    </div>
+    {% empty %}
+    <p style="font-size: 15px; color: #666;">O cardápio está vazio no momento.</p>
+    {% endfor %}
+</div>
+{% endblock %}

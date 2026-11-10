@@ -7,9 +7,22 @@ from .models import Categoria, Produto
 from clientes.models import Pedido
 
 
-# Página inicial do sistema (Kanban)
+# Decisão de rota pós-login
+@login_required
+def redirecionar_pos_login(request):
+    if request.user.is_staff or request.user.is_superuser:
+        return redirect('home')
+
+    return redirect('cardapio_cliente')
+
+
+# Página inicial do sistema (Kanban da Cantina)
 @login_required
 def home(request):
+    # Proteção: impede que cliente acerte o Kanban direto pela URL
+    if not (request.user.is_staff or request.user.is_superuser):
+        return redirect('cardapio_cliente')
+
     pedidos = (
         Pedido.objects.select_related('cliente', 'pagamento')
         .prefetch_related('itens__produto')
@@ -58,6 +71,7 @@ def cadastrar_categoria(request):
     return render(request, 'cantina/categoria_form.html', {'form': form})
 
 
+# Avança o status do pedido no Kanban
 @login_required
 def avancar_status_pedido(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
@@ -74,3 +88,19 @@ def avancar_status_pedido(request, pedido_id):
         pedido.save()
 
     return redirect('home')
+
+@login_required
+def cardapio_cliente(request):
+    categorias = Categoria.objects.prefetch_related('produto_set').all()
+    
+    meus_pedidos = []
+    if hasattr(request.user, 'perfil_cliente'):
+        meus_pedidos = Pedido.objects.filter(
+            cliente=request.user.perfil_cliente
+        ).exclude(status='entregue').order_by('-criado_em') 
+
+    context = {
+        'categorias': categorias,
+        'meus_pedidos': meus_pedidos,
+    }
+    return render(request, 'clientes/cardapio.html', context)

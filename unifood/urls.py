@@ -16,7 +16,14 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 from django.contrib.auth import views as auth_views
-from cantina.views import home, cadastrar_categoria, listar_produtos, avancar_status_pedido
+from cantina.views import( home,
+                          cadastrar_categoria,
+                          listar_produtos,
+                          avancar_status_pedido,
+                          redirecionar_pos_login,
+                          cardapio_cliente)
+
+from clientes.views import cadastrar_cliente
 
 urlpatterns = [
     path('', home, name='home'),
@@ -25,6 +32,11 @@ urlpatterns = [
     #Autenticacao
     path('login/', auth_views.LoginView.as_view(template_name='login.html'), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
+    path('redirecionar/', redirecionar_pos_login, name='redirecionar_pos_login'),
+
+    #Telas do Cliente
+    path('cadastro/', cadastrar_cliente, name='cadastrar_cliente'),
+    path('cardapio/', cardapio_cliente, name='cardapio_cliente'),
 
     #Telas da Cantina
     path('categoria/nova/', cadastrar_categoria, name='nova_categoria'),

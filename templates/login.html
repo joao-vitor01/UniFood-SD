@@ -106,15 +106,51 @@
             background-color: var(--brand-orange-hover);
         }
 
-        .alert-error {
-            background-color: #fdf2f2;
-            color: #c53030;
-            border: 1px solid #f8d7da;
-            padding: 12px;
+        /* Notificações e Alertas */
+        .alert {
+            padding: 12px 14px;
             border-radius: 8px;
             font-size: 13px;
             margin-bottom: 20px;
             line-height: 1.4;
+        }
+
+        .alert-error {
+            background-color: #fdf2f2;
+            color: #c53030;
+            border: 1px solid #f8d7da;
+        }
+
+        .alert-success {
+            background-color: #def7ec;
+            color: #03543f;
+            border: 1px solid #bcf0da;
+        }
+
+        .alert-info {
+            background-color: #e1effe;
+            color: #1e429f;
+            border: 1px solid #b4c6fc;
+        }
+
+        .auth-footer {
+            margin-top: 24px;
+            padding-top: 18px;
+            border-top: 1px solid #f0f0f0;
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .auth-footer a {
+            color: var(--brand-orange);
+            text-decoration: none;
+            font-weight: 600;
+            margin-left: 4px;
+        }
+
+        .auth-footer a:hover {
+            text-decoration: underline;
         }
     </style>
 </head>
@@ -125,17 +161,29 @@
             <div class="logo">
                 <span>🍔</span> UniFood
             </div>
-            <p>Entre com suas credenciais de acesso</p>
+            <p>Acesse com suas credenciais de usuário</p>
         </div>
 
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert {% if message.tags == 'success' %}alert-success{% elif message.tags == 'error' %}alert-error{% else %}alert-info{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
         {% if form.errors %}
-            <div class="alert-error">
+            <div class="alert alert-error">
                 Usuário ou senha incorretos. Verifique os dados digitados e tente novamente.
             </div>
         {% endif %}
 
         <form method="post">
             {% csrf_token %}
+            {% if request.GET.next %}
+                <input type="hidden" name="next" value="{{ request.GET.next }}">
+            {% endif %}
+
             <div class="form-group">
                 <label for="id_username">Usuário</label>
                 <input type="text" name="username" autofocus required id="id_username" placeholder="Digite seu usuário">
@@ -146,8 +194,13 @@
                 <input type="password" name="password" required id="id_password" placeholder="Digite sua senha">
             </div>
 
-            <button type="submit" class="btn-submit">Acessar Painel</button>
+            <button type="submit" class="btn-submit">Entrar no UniFood</button>
         </form>
+
+        <div class="auth-footer">
+            É estudante e ainda não tem cadastro?
+            <a href="{% url 'cadastrar_cliente' %}">Criar conta</a>
+        </div>
     </div>
 
 </body>

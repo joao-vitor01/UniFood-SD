@@ -2,6 +2,7 @@ import re
 from django.db import models
 from django.core.exceptions import ValidationError
 from cantina.models import Produto
+from django.contrib.auth.models import User
 
 def validar_cpf(valor):
     cpf = re.sub(r'[^0-9]', '', str(valor))
@@ -17,6 +18,7 @@ def validar_cpf(valor):
 
 
 class Cliente(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='perfil_cliente', null=True, blank=True)
     nome = models.CharField(max_length=200)
     cpf = models.CharField(max_length=14, unique=True, validators=[validar_cpf])
     email = models.EmailField(unique=True)
