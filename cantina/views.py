@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from .forms import CategoriaForm
-from .models import Categoria, Produto
+from .models import Categoria, Produto, EstoqueDiario
 
 
 #página inicial do sistema
@@ -31,3 +31,7 @@ def listar_produtos(request):
     produtos = Produto.objects.all() 
 
     return render(request, 'cantina/produtos.html', {'categorias': categorias,'produtos': produtos})
+
+def estoque_diario(request):
+    estoque_diario = EstoqueDiario.objects.all()
+    return render(request, 'cantina/estoque.html',{'estoque_diario': estoque_diario})

@@ -109,9 +109,9 @@
         
         <nav>
             <a href="{% url 'home' %}" class="menu-item {% block home_active %}active{% endblock %}">📋 Fila de Pedidos</a>
-            <a href="#" class="menu-item">📦 Estoque Diário</a>
+            <a href="{% url 'estoque_diario' %}" class="menu-item {% block stock_active %}{% endblock %}">📦 Estoque Diário</a>
             <a href="{% url 'produtos' %}" class="menu-item {% block products_active %}{% endblock %}">🍴 Produtos/Categorias</a>
-            <a href="#" class="menu-item">💳 Pagamentos</a>
+            <a href="{% url 'pagamento' %}" class="menu-item">💳 Pagamentos</a>
         </nav>
 
         <div class="status-cantina">

@@ -15,11 +15,14 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from cantina.views import cadastrar_categoria, home, listar_produtos
+from cantina.views import cadastrar_categoria, estoque_diario, home, listar_produtos
+from clientes.views import pagamento
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', home, name='home'),
     path('categoria/nova/', cadastrar_categoria, name='nova_categoria'),
     path('produtos/', listar_produtos, name='produtos'),
+    path('estoque/', estoque_diario, name='estoque_diario'),
+    path('pagamento/', pagamento, name='pagamento'),
 ]
