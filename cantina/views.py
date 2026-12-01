@@ -3,7 +3,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 
 from .forms import CategoriaForm, ProdutoForm
-from .models import Categoria, Produto
+from .models import Categoria, Produto, EstoqueDiario
 from clientes.models import Pedido
 
 
@@ -88,6 +88,13 @@ def avancar_status_pedido(request, pedido_id):
         pedido.save()
 
     return redirect('home')
+
+
+@login_required
+def estoque_diario(request):
+    estoque_diario = EstoqueDiario.objects.select_related('produto').all()
+    return render(request, 'cantina/estoque.html', {'estoque_diario': estoque_diario})
+
 
 @login_required
 def cardapio_cliente(request):

@@ -1,0 +1,152 @@
+{% extends 'cantina/base.html' %}
+
+{% block title %}Estoque Diário - UniFood{% endblock %}
+{% block home_active %}{% endblock %}
+{% block stock_active %}active{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .stock-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 20px;
+    }
+
+    .stock-note {
+        color: var(--text-muted);
+        font-size: 14px;
+        margin-top: 6px;
+    }
+
+    .stock-card {
+        background: #fff;
+        border: 1px solid #eee;
+        border-radius: 10px;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        overflow: hidden;
+    }
+
+    .stock-table-wrap { overflow-x: auto; }
+
+    .stock-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .stock-table th {
+        background: #fafafa;
+        color: var(--text-muted);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: .04em;
+        padding: 15px 20px;
+        text-transform: uppercase;
+        border-bottom: 1px solid #eee;
+    }
+
+    .stock-table td {
+        border-bottom: 1px solid #eee;
+        font-size: 14px;
+        padding: 16px 20px;
+    }
+
+    .stock-table tr:last-child td { border-bottom: 0; }
+    .stock-product { font-weight: 600; }
+    .stock-category { color: var(--text-muted); }
+
+    .stock-quantity {
+        display: inline-block;
+        min-width: 42px;
+        padding: 5px 10px;
+        border-radius: 16px;
+        background: #e2f4e8;
+        color: #257845;
+        font-weight: 700;
+        text-align: center;
+    }
+
+    .stock-quantity.low {
+        background: #fff4d6;
+        color: #8a5b00;
+    }
+
+    .stock-quantity.empty {
+        background: #fcece5;
+        color: #9b3010;
+    }
+
+    .stock-empty {
+        color: var(--text-muted);
+        padding: 48px 20px;
+        text-align: center;
+    }
+
+    .stock-empty strong {
+        color: var(--text-main);
+        display: block;
+        font-size: 16px;
+        margin-bottom: 6px;
+    }
+
+    @media (max-width: 640px) {
+        .stock-toolbar { align-items: flex-start; flex-direction: column; }
+        .stock-table th, .stock-table td { padding: 13px 14px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="stock-toolbar">
+    <div class="page-header" style="margin-bottom: 0;">
+        <span class="page-title">Controle da cantina</span>
+        <h1>Estoque Diário</h1>
+        <p class="stock-note">Acompanhe as quantidades registradas para cada produto.</p>
+    </div>
+    <a href="{% url 'produtos' %}" class="btn-action btn-orange" style="width: auto; text-decoration: none;">
+        Ver produtos
+    </a>
+</div>
+
+<section class="stock-card" aria-label="Itens do estoque diário">
+    {% if estoque_diario %}
+    <div class="stock-table-wrap">
+        <table class="stock-table">
+            <thead>
+                <tr>
+                    <th scope="col">Produto</th>
+                    <th scope="col">Categoria</th>
+                    <th scope="col">Quantidade</th>
+                    <th scope="col">Data do registro</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for estoque in estoque_diario %}
+                <tr>
+                    <td class="stock-product">{{ estoque.produto.nome }}</td>
+                    <td class="stock-category">{{ estoque.produto.categoria.nome }}</td>
+                    <td>
+                        {% if estoque.quantidade == 0 %}
+                            <span class="stock-quantity empty">{{ estoque.quantidade }}</span>
+                        {% elif estoque.quantidade <= 5 %}
+                            <span class="stock-quantity low">{{ estoque.quantidade }}</span>
+                        {% else %}
+                            <span class="stock-quantity">{{ estoque.quantidade }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ estoque.data|date:'d/m/Y' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="stock-empty">
+        <strong>Nenhum registro de estoque encontrado</strong>
+        Os registros de estoque aparecerão aqui quando forem cadastrados.
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

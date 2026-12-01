@@ -1,7 +1,9 @@
 from django.shortcuts import render, redirect
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from .forms import CadastroClienteForm
+from .models import Pagamento
 
 def cadastrar_cliente(request):
     if request.method == 'POST':
@@ -33,3 +35,9 @@ def cadastrar_cliente(request):
         form = CadastroClienteForm()
 
     return render(request, 'clientes/cadastro.html', {'form': form})
+
+
+@login_required
+def pagamento(request):
+    pagamento = Pagamento.objects.select_related('pedido__cliente').all()
+    return render(request, 'cantina/pagamento.html', {'pagamento': pagamento})
