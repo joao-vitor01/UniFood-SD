@@ -14,7 +14,7 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 from django.contrib.auth import views as auth_views
 from cantina.views import (
     home,
@@ -45,6 +45,9 @@ urlpatterns = [
     path('produtos/', listar_produtos, name='produtos'),
     path('estoque/', estoque_diario, name='estoque_diario'),
     path('pagamento/', pagamento, name='pagamento'),
+
+    #API REST
+    path('api/v1/', include('api.urls')),
 
     #Admin
     path('admin/', admin.site.urls),
