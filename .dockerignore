@@ -1,0 +1,9 @@
+.git
+.env
+db.sqlite3
+__pycache__
+*.pyc
+venv
+env
+staticfiles
+bot_service
