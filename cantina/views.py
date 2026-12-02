@@ -5,6 +5,10 @@ from django.contrib.auth.decorators import login_required
 from .forms import CategoriaForm, ProdutoForm
 from .models import Categoria, Produto, EstoqueDiario
 from clientes.models import Pedido
+from clientes.services import (
+    avancar_status_pedido as avancar_status_pedido_service,
+    publicar_evento_status_pedido,
+)
 
 
 # Decisão de rota pós-login
@@ -74,18 +78,17 @@ def cadastrar_categoria(request):
 # Avança o status do pedido no Kanban
 @login_required
 def avancar_status_pedido(request, pedido_id):
-    pedido = get_object_or_404(Pedido, id=pedido_id)
+    if not (request.user.is_staff or request.user.is_superuser):
+        return redirect('cardapio_cliente')
 
-    fluxo_status = {
-        'recebido': 'preparo',
-        'preparo': 'pronto',
-        'pronto': 'entregue',
-    }
-
-    proximo_status = fluxo_status.get(pedido.status)
-    if proximo_status:
-        pedido.status = proximo_status
-        pedido.save()
+    pedido = get_object_or_404(
+        Pedido.objects.select_related('cliente').prefetch_related('cliente__canais', 'itens__produto'),
+        id=pedido_id,
+    )
+    status_anterior = pedido.status
+    avancar_status_pedido_service(pedido)
+    if pedido.status != status_anterior:
+        publicar_evento_status_pedido(pedido)
 
     return redirect('home')
 
