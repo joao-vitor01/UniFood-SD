@@ -140,3 +140,8 @@ LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/login/'
 LOGIN_REDIRECT_URL = '/redirecionar/'
 LOGIN_URL = '/login/'
+
+# Integração distribuída: API REST interna + fila de eventos (Redis)
+UNIFOOD_API_KEY = os.environ.get('UNIFOOD_API_KEY', 'unifood-dev-api-key')
+REDIS_URL = os.environ.get('REDIS_URL', '')
+REDIS_EVENT_QUEUE = os.environ.get('REDIS_EVENT_QUEUE', 'unifood:eventos:pedidos')
