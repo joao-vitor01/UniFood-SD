@@ -152,6 +152,28 @@
         .auth-footer a:hover {
             text-decoration: underline;
         }
+
+        .label-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .label-row label {
+            margin-bottom: 0;
+        }
+
+        .forgot-link {
+            font-size: 12px;
+            color: var(--brand-orange);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .forgot-link:hover {
+            text-decoration: underline;
+        }
     </style>
 </head>
 <body>
@@ -190,7 +212,10 @@
             </div>
 
             <div class="form-group">
-                <label for="id_password">Senha</label>
+                <div class="label-row">
+                    <label for="id_password">Senha</label>
+                    <a href="{% url 'password_reset' %}" class="forgot-link">Esqueci minha senha</a>
+                </div>
                 <input type="password" name="password" required id="id_password" placeholder="Digite sua senha">
             </div>
 
