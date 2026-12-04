@@ -1,0 +1,32 @@
+{% load humanize %}
+{% if page_obj and page_obj.paginator.count %}
+<nav class="pagination-bar" aria-label="Navegação de páginas">
+    <span class="pagination-summary">
+        Mostrando {{ page_obj.start_index|intcomma }}–{{ page_obj.end_index|intcomma }} de {{ page_obj.paginator.count|intcomma }} registros
+    </span>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+    <div class="pagination-controls">
+        {% if page_obj.has_previous %}
+            <a class="pagination-btn" href="?page=1">&laquo; Primeira</a>
+            <a class="pagination-btn" href="?page={{ page_obj.previous_page_number }}">&lsaquo; Anterior</a>
+        {% else %}
+            <span class="pagination-btn disabled">&laquo; Primeira</span>
+            <span class="pagination-btn disabled">&lsaquo; Anterior</span>
+        {% endif %}
+
+        <span class="pagination-current">
+            Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}
+        </span>
+
+        {% if page_obj.has_next %}
+            <a class="pagination-btn" href="?page={{ page_obj.next_page_number }}">Próxima &rsaquo;</a>
+            <a class="pagination-btn" href="?page={{ page_obj.paginator.num_pages }}">Última &raquo;</a>
+        {% else %}
+            <span class="pagination-btn disabled">Próxima &rsaquo;</span>
+            <span class="pagination-btn disabled">Última &raquo;</span>
+        {% endif %}
+    </div>
+    {% endif %}
+</nav>
+{% endif %}

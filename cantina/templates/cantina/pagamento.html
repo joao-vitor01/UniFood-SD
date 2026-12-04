@@ -1,4 +1,5 @@
 {% extends 'cantina/base.html' %}
+{% load humanize %}
 
 {% block title %}Pagamentos - UniFood{% endblock %}
 {% block home_active %}{% endblock %}
@@ -124,8 +125,10 @@
                 <tr>
                     <th scope="col">Pedido</th>
                     <th scope="col">Cliente</th>
+                    <th scope="col">Valor</th>
                     <th scope="col">Método</th>
                     <th scope="col">Status</th>
+                    <th scope="col">Registrado</th>
                 </tr>
             </thead>
             <tbody>
@@ -135,6 +138,7 @@
                         #{{ item.pedido.id }} · {{ item.pedido.codigo_retirada }}
                     </td>
                     <td class="payment-client">{{ item.pedido.cliente.nome }}</td>
+                    <td><strong>R$ {{ item.pedido.total|intcomma }}</strong></td>
                     <td><span class="payment-method">{{ item.metodo }}</span></td>
                     <td>
                         {% if item.status == 'confirmado' %}
@@ -145,11 +149,13 @@
                             <span class="payment-status">{{ item.get_status_display }}</span>
                         {% endif %}
                     </td>
+                    <td class="payment-client">{{ item.pedido.criado_em|naturaltime }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    {% include 'cantina/includes/paginacao.html' %}
     {% else %}
     <div class="payment-empty">
         <strong>Nenhum pagamento encontrado</strong>

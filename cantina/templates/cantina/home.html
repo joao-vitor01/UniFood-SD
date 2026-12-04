@@ -1,4 +1,5 @@
 {% extends 'cantina/base.html' %}
+{% load humanize %}
 {% block title %}UniFood - Fila de Pedidos{% endblock %}
 {% block home_active %}active{% endblock %}
 
@@ -41,8 +42,8 @@
                 {% endif %}
             </div>
             <div class="card-footer">
-                <span>{{ pedido.criado_em|timesince }} atrás</span>
-                <span class="card-price">R$ {{ pedido.total|floatformat:2 }}</span>
+                <span>{{ pedido.criado_em|naturaltime }}</span>
+                <span class="card-price">R$ {{ pedido.total|intcomma }}</span>
             </div>
             <a href="{% url 'avancar_status_pedido' pedido.id %}" class="btn-action btn-orange" style="text-decoration: none;">
                 ➡️ Iniciar preparo
@@ -83,8 +84,8 @@
                 {% endif %}
             </div>
             <div class="card-footer">
-                <span style="color: #d94e1e;">{{ pedido.criado_em|timesince }} de preparo</span>
-                <span class="card-price">R$ {{ pedido.total|floatformat:2 }}</span>
+                <span style="color: #d94e1e;">{{ pedido.criado_em|naturaltime }}</span>
+                <span class="card-price">R$ {{ pedido.total|intcomma }}</span>
             </div>
             <a href="{% url 'avancar_status_pedido' pedido.id %}" class="btn-action btn-orange" style="text-decoration: none;">
                 ✔️ Marcar pronto
@@ -125,8 +126,8 @@
                 {% endif %}
             </div>
             <div class="card-footer">
-                <span>Aguardando retirada</span>
-                <span class="card-price">R$ {{ pedido.total|floatformat:2 }}</span>
+                <span>Aguardando retirada · {{ pedido.criado_em|naturaltime }}</span>
+                <span class="card-price">R$ {{ pedido.total|intcomma }}</span>
             </div>
             <a href="{% url 'avancar_status_pedido' pedido.id %}" class="btn-action btn-green" style="text-decoration: none;">
                 ✔️ Confirmar entrega
@@ -167,8 +168,8 @@
                 {% endif %}
             </div>
             <div class="card-footer">
-                <span>Concluído</span>
-                <span class="card-price">R$ {{ pedido.total|floatformat:2 }}</span>
+                <span>Concluído · {{ pedido.criado_em|naturaltime }}</span>
+                <span class="card-price">R$ {{ pedido.total|intcomma }}</span>
             </div>
             <button class="btn-action btn-disabled" disabled>Pedido entregue</button>
         </div>

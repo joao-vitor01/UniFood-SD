@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 
 from .forms import CategoriaForm, ProdutoForm
 from .models import Categoria, Produto, EstoqueDiario
@@ -9,6 +10,13 @@ from clientes.services import (
     avancar_status_pedido as avancar_status_pedido_service,
     publicar_evento_status_pedido,
 )
+
+ITENS_POR_PAGINA = 10
+
+
+def _paginar_queryset(request, queryset, por_pagina=ITENS_POR_PAGINA):
+    paginator = Paginator(queryset, por_pagina)
+    return paginator.get_page(request.GET.get('page'))
 
 
 # Decisão de rota pós-login
@@ -45,15 +53,17 @@ def home(request):
 # Lista os Produtos e Categorias
 @login_required
 def listar_produtos(request):
-    categorias = Categoria.objects.all()
-    produtos = Produto.objects.select_related('categoria').all()
+    categorias = Categoria.objects.order_by('nome')
+    produtos_qs = Produto.objects.select_related('categoria').order_by('categoria__nome', 'nome')
+    page_obj = _paginar_queryset(request, produtos_qs)
 
     return render(
         request,
         'cantina/produtos.html',
         {
             'categorias': categorias,
-            'produtos': produtos,
+            'produtos': page_obj,
+            'page_obj': page_obj,
         },
     )
 
@@ -112,11 +122,31 @@ def cardapio_cliente(request):
 
 @login_required
 def estoque_diario(request):
-    estoque_diario = EstoqueDiario.objects.select_related('produto').all()
-    return render(request, 'cantina/estoque.html', {'estoque_diario': estoque_diario})
+    estoque_qs = EstoqueDiario.objects.select_related('produto__categoria').order_by('-data', 'produto__nome')
+    page_obj = _paginar_queryset(request, estoque_qs)
+    return render(
+        request,
+        'cantina/estoque.html',
+        {
+            'estoque_diario': page_obj,
+            'page_obj': page_obj,
+        },
+    )
 
 
 @login_required
 def pagamento(request):
-    pagamento = Pagamento.objects.select_related('pedido__cliente').all()
-    return render(request, 'cantina/pagamento.html', {'pagamento': pagamento})
+    pagamentos_qs = (
+        Pagamento.objects.select_related('pedido__cliente')
+        .prefetch_related('pedido__itens__produto')
+        .order_by('-pedido__criado_em', '-id')
+    )
+    page_obj = _paginar_queryset(request, pagamentos_qs)
+    return render(
+        request,
+        'cantina/pagamento.html',
+        {
+            'pagamento': page_obj,
+            'page_obj': page_obj,
+        },
+    )

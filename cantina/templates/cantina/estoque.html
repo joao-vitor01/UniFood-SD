@@ -1,4 +1,5 @@
 {% extends 'cantina/base.html' %}
+{% load humanize %}
 
 {% block title %}Estoque Diário - UniFood{% endblock %}
 {% block home_active %}{% endblock %}
@@ -129,19 +130,20 @@
                     <td class="stock-category">{{ estoque.produto.categoria.nome }}</td>
                     <td>
                         {% if estoque.quantidade == 0 %}
-                            <span class="stock-quantity empty">{{ estoque.quantidade }}</span>
+                            <span class="stock-quantity empty">{{ estoque.quantidade|intcomma }}</span>
                         {% elif estoque.quantidade <= 5 %}
-                            <span class="stock-quantity low">{{ estoque.quantidade }}</span>
+                            <span class="stock-quantity low">{{ estoque.quantidade|intcomma }}</span>
                         {% else %}
-                            <span class="stock-quantity">{{ estoque.quantidade }}</span>
+                            <span class="stock-quantity">{{ estoque.quantidade|intcomma }}</span>
                         {% endif %}
                     </td>
-                    <td>{{ estoque.data|date:'d/m/Y' }}</td>
+                    <td>{{ estoque.data|naturalday:'d/m/Y'|capfirst }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    {% include 'cantina/includes/paginacao.html' %}
     {% else %}
     <div class="stock-empty">
         <strong>Nenhum registro de estoque encontrado</strong>

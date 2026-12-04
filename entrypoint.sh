@@ -35,6 +35,12 @@ if [ -n "${DJANGO_SUPERUSER_USERNAME:-}" ] && [ -n "${DJANGO_SUPERUSER_PASSWORD:
     python manage.py createsuperuser --noinput || true
 fi
 
+case "${DJANGO_SEED_CARDAPIO:-true}" in
+    1|true|TRUE|yes|YES|on|ON)
+        python manage.py seed_cardapio
+        ;;
+esac
+
 # `exec` faz o Gunicorn assumir o PID 1 do container para tratar SIGTERM corretamente no encerramento
 exec gunicorn unifood.wsgi:application \
     --bind 0.0.0.0:8000 \
