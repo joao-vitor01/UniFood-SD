@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 
 from .forms import CategoriaForm, ProdutoForm
 from .models import Categoria, Produto, EstoqueDiario
-from clientes.models import Pedido
+from clientes.models import Pedido, Pagamento
 from clientes.services import (
     avancar_status_pedido as avancar_status_pedido_service,
     publicar_evento_status_pedido,
@@ -94,12 +94,6 @@ def avancar_status_pedido(request, pedido_id):
 
 
 @login_required
-def estoque_diario(request):
-    estoque_diario = EstoqueDiario.objects.select_related('produto').all()
-    return render(request, 'cantina/estoque.html', {'estoque_diario': estoque_diario})
-
-
-@login_required
 def cardapio_cliente(request):
     categorias = Categoria.objects.prefetch_related('produto_set').all()
     
@@ -114,3 +108,15 @@ def cardapio_cliente(request):
         'meus_pedidos': meus_pedidos,
     }
     return render(request, 'clientes/cardapio.html', context)
+
+
+@login_required
+def estoque_diario(request):
+    estoque_diario = EstoqueDiario.objects.select_related('produto').all()
+    return render(request, 'cantina/estoque.html', {'estoque_diario': estoque_diario})
+
+
+@login_required
+def pagamento(request):
+    pagamento = Pagamento.objects.select_related('pedido__cliente').all()
+    return render(request, 'cantina/pagamento.html', {'pagamento': pagamento})

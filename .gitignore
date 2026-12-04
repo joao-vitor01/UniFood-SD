@@ -18,3 +18,4 @@ credenciais.txt
 db.sqlite3
 staticfiles/
 
+Vagrantfile
