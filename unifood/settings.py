@@ -208,3 +208,22 @@ LOGIN_URL = '/login/'
 UNIFOOD_API_KEY = os.environ.get('UNIFOOD_API_KEY', 'unifood-dev-api-key')
 REDIS_URL = os.environ.get('REDIS_URL', '')
 REDIS_EVENT_QUEUE = os.environ.get('REDIS_EVENT_QUEUE', 'unifood:eventos:pedidos')
+
+# Envio de e-mail (SMTP quando EMAIL_HOST estiver definido; console em desenvolvimento)
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '').strip()
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587') or '587')
+EMAIL_USE_SSL = _env_bool('EMAIL_USE_SSL', False)
+EMAIL_USE_TLS = _env_bool('EMAIL_USE_TLS', not EMAIL_USE_SSL)
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '').strip()
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '15') or '15')
+DEFAULT_FROM_EMAIL = (
+    os.environ.get('DEFAULT_FROM_EMAIL', '').strip()
+    or EMAIL_HOST_USER
+    or 'UniFood <no-reply@unifood.local>'
+)
+EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', '').strip() or (
+    'django.core.mail.backends.smtp.EmailBackend'
+    if EMAIL_HOST
+    else 'django.core.mail.backends.console.EmailBackend'
+)
