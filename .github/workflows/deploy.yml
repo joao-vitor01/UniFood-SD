@@ -1,0 +1,81 @@
+name: Deploy Azure IaaS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch para implantar na VM Azure"
+        required: false
+        default: "main"
+
+concurrency:
+  group: deploy-azure-vm
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Validar testes antes do deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build e testes do Core Django
+        run: |
+          docker compose build web
+          docker compose run --rm --no-deps web python manage.py test
+
+      - name: Setup Python 3.11 para testes do bot
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Testes do serviço Telegram Bot
+        working-directory: services/telegram_bot
+        run: |
+          pip install -r requirements.txt
+          python -m unittest discover -s tests -v
+
+  deploy:
+    name: Deploy via SSH na VM Azure
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+      AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
+      AZURE_VM_SSH_KEY: ${{ secrets.AZURE_VM_SSH_KEY }}
+      DEPLOY_BRANCH: ${{ inputs.branch || 'main' }}
+    steps:
+      - name: Verificar secrets obrigatórios
+        run: |
+          if [ -z "$AZURE_VM_HOST" ] || [ -z "$AZURE_VM_USER" ] || [ -z "$AZURE_VM_SSH_KEY" ]; then
+            echo "Erro: configure os secrets AZURE_VM_HOST, AZURE_VM_USER e AZURE_VM_SSH_KEY no repositório." >&2
+            exit 1
+          fi
+
+      - name: Configurar chave SSH temporária
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$AZURE_VM_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Atualizar código e reiniciar containers na VM
+        run: |
+          ssh -i ~/.ssh/deploy_key \
+            -o StrictHostKeyChecking=accept-new \
+            -o BatchMode=yes \
+            -o ConnectTimeout=20 \
+            "${AZURE_VM_USER}@${AZURE_VM_HOST}" \
+            "set -euo pipefail && cd /opt/unifood && git fetch origin && git checkout '${DEPLOY_BRANCH}' && git pull --ff-only origin '${DEPLOY_BRANCH}' && docker compose -f docker-compose.prod.yaml up -d --build --wait && docker image prune -f"
+
+      - name: Remover chave SSH temporária
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
+
+      - name: Smoke test HTTPS pós-deploy
+        run: |
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors "https://${AZURE_VM_HOST}/api/v1/health/"
+          echo ""
