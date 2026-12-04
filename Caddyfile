@@ -1,0 +1,7 @@
+# Com domínio público em DOMAIN (ex.: unifood.<regiao>.cloudapp.azure.com),
+# o Caddy emite e renova HTTPS via Let's Encrypt automaticamente (redirecionando HTTP -> HTTPS).
+# Com http://localhost, serve apenas HTTP local para testes.
+{$DOMAIN:http://localhost} {
+	encode gzip zstd
+	reverse_proxy web:8000
+}
