@@ -1,3 +1,4 @@
+from decimal import Decimal
 import re
 from django.db import models
 from django.core.exceptions import ValidationError
@@ -71,7 +72,7 @@ class Pedido(models.Model):
     @property
     def total(self):
         """Calcula a soma total dos itens deste pedido dinamicamente."""
-        return sum(item.subtotal for item in self.itens.all())
+        return sum((item.subtotal for item in self.itens.all()), Decimal('0.00'))
 
 
 class ItemPedido(models.Model):
