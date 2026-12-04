@@ -13,6 +13,20 @@ services:
       timeout: 5s
       retries: 10
 
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-8081}:80"
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=${PGADMIN_DEFAULT_EMAIL:-admin@unifood.com}
+      - PGADMIN_DEFAULT_PASSWORD=${PGADMIN_DEFAULT_PASSWORD:-unifood}
+      - PGADMIN_CONFIG_CONSOLE_LOG_LEVEL=40
+    volumes:
+      - pgadmin_dev_data:/var/lib/pgadmin
+
   redis:
     image: redis:7-alpine
     command: redis-server --appendonly yes
@@ -58,3 +72,4 @@ services:
 
 volumes:
   postgres_dev_data:
+  pgadmin_dev_data:
