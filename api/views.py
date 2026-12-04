@@ -302,6 +302,7 @@ def listar_pedidos_cliente(request, cliente_id):
     return JsonResponse({'pedidos': [_serializar_pedido(p) for p in pedidos]})
 
 
+# Endpoint público intencionalmente: usado por healthchecks (Docker/CI) sem expor dados sensíveis
 @require_GET
 def health(request):
     try:

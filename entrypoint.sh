@@ -27,6 +27,7 @@ print("Erro: banco de dados indisponível após 30 tentativas.", file=sys.stderr
 sys.exit(1)
 PY
 
+# Reúne estáticos para o WhiteNoise servir em DEBUG=False e aplica migrações pendentes
 python manage.py collectstatic --no-input
 python manage.py migrate --no-input
 
@@ -34,6 +35,7 @@ if [ -n "${DJANGO_SUPERUSER_USERNAME:-}" ] && [ -n "${DJANGO_SUPERUSER_PASSWORD:
     python manage.py createsuperuser --noinput || true
 fi
 
+# `exec` faz o Gunicorn assumir o PID 1 do container para tratar SIGTERM corretamente no encerramento
 exec gunicorn unifood.wsgi:application \
     --bind 0.0.0.0:8000 \
     --workers "${GUNICORN_WORKERS:-3}" \

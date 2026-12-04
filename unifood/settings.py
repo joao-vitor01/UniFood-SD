@@ -58,6 +58,7 @@ DEBUG = _env_bool('DJANGO_DEBUG', _env_bool('DEBUG', True))
 DOMAIN = os.environ.get('DOMAIN', '').strip()
 _domain_host = _normalizar_csrf_host(DOMAIN).split(':', 1)[0] if DOMAIN else ''
 
+# Em produção, garante acesso externo via DOMAIN e chamadas internas do bot/healthcheck (web, localhost)
 _raw_allowed_hosts = os.environ.get('DJANGO_ALLOWED_HOSTS') or os.environ.get('ALLOWED_HOSTS')
 if _raw_allowed_hosts:
     ALLOWED_HOSTS = [item.strip() for item in _raw_allowed_hosts.split(',') if item.strip()]
@@ -86,9 +87,11 @@ for _origin in _csrf_defaults + _csrf_extra:
     if _host and _host not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(_host)
 
+# O proxy reverso (Caddy) encerra o TLS e repassa HTTP interno ao Django com estes cabeçalhos
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 USE_X_FORWARDED_HOST = True
 
+# Em produção (DEBUG=False), restringe cookies de sessão e CSRF a conexões HTTPS
 if not DEBUG:
     _cookie_secure = _env_bool('DJANGO_COOKIE_SECURE', True)
     SESSION_COOKIE_SECURE = _cookie_secure

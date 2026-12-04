@@ -1,3 +1,5 @@
+# Stack de produção IaaS: apenas o Caddy expõe portas 80/443; db, redis, web e bot
+# comunicam-se exclusivamente pela rede privada interna (unifood_net).
 services:
   db:
     image: postgres:15-alpine
@@ -19,6 +21,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    # AOF persiste a fila de eventos em disco para evitar perda de notificações ao reiniciar
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
@@ -104,6 +107,7 @@ services:
     networks:
       - unifood_net
 
+# Volumes nomeados preservam banco, fila Redis e certificados TLS entre recriações de containers
 volumes:
   postgres_data:
   redis_data:
