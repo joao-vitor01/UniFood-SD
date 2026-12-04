@@ -5,11 +5,13 @@ from api.views import (
     cliente_por_canal,
     criar_cliente,
     criar_pedido_api,
+    health,
     listar_pedidos_cliente,
     vincular_canal,
 )
 
 urlpatterns = [
+    path('health/', health, name='api_health'),
     path('cardapio/', cardapio, name='api_cardapio'),
     path('clientes/por-canal/', cliente_por_canal, name='api_cliente_por_canal'),
     path('clientes/vincular-canal/', vincular_canal, name='api_vincular_canal'),

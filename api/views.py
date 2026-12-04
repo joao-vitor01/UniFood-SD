@@ -1,9 +1,11 @@
 import json
 import re
 
+import redis
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.db import transaction
+from django.db import connection, transaction
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
@@ -298,3 +300,42 @@ def listar_pedidos_cliente(request, cliente_id):
         .order_by('-criado_em')[:limite]
     )
     return JsonResponse({'pedidos': [_serializar_pedido(p) for p in pedidos]})
+
+
+# Endpoint público intencionalmente: usado por healthchecks (Docker/CI) sem expor dados sensíveis
+@require_GET
+def health(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1')
+            cursor.fetchone()
+        db_status = 'ok'
+    except Exception:
+        db_status = 'error'
+
+    redis_url = getattr(settings, 'REDIS_URL', '')
+    if not redis_url:
+        redis_status = 'unconfigured'
+    else:
+        try:
+            client = redis.Redis.from_url(
+                redis_url,
+                socket_connect_timeout=2,
+                socket_timeout=2,
+            )
+            client.ping()
+            redis_status = 'ok'
+        except Exception:
+            redis_status = 'error'
+
+    saudavel = db_status == 'ok' and redis_status in ('ok', 'unconfigured')
+    return JsonResponse(
+        {
+            'status': 'ok' if saudavel else 'degraded',
+            'checks': {
+                'database': db_status,
+                'redis': redis_status,
+            },
+        },
+        status=200 if saudavel else 503,
+    )

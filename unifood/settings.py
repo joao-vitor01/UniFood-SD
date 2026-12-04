@@ -21,20 +21,81 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/3.2/howto/deployment/checklist/
 
+
+def _env_bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _env_list(name, default=''):
+    raw = os.environ.get(name, default)
+    return [item.strip() for item in raw.split(',') if item.strip()]
+
+
+def _normalizar_csrf_host(origin):
+    # Django 3.2 valida CSRF_TRUSTED_ORIGINS por host[:porta], sem esquema http(s)://
+    valor = origin.strip()
+    if '://' in valor:
+        valor = valor.split('://', 1)[1]
+    valor = valor.split('/', 1)[0]
+    if valor.startswith('*.'):
+        valor = valor[1:]
+    return valor
+
+
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-^+5in!+t$k53l^eky=(0sc&7-x(a!r!c53wssb^ml^6p6sx)*0'
+SECRET_KEY = (
+    os.environ.get('DJANGO_SECRET_KEY')
+    or os.environ.get('SECRET_KEY')
+    or 'django-insecure-^+5in!+t$k53l^eky=(0sc&7-x(a!r!c53wssb^ml^6p6sx)*0'
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = _env_bool('DJANGO_DEBUG', _env_bool('DEBUG', True))
 
-ALLOWED_HOSTS = ['*']
+DOMAIN = os.environ.get('DOMAIN', '').strip()
+_domain_host = _normalizar_csrf_host(DOMAIN).split(':', 1)[0] if DOMAIN else ''
 
-CSRF_TRUSTED_ORIGINS = [
-    'https://*.onrender.com',
-    'https://*.railway.app',
-    'http://localhost:8000',
-    'http://127.0.0.1:8000',
+# Em produção, garante acesso externo via DOMAIN e chamadas internas do bot/healthcheck (web, localhost)
+_raw_allowed_hosts = os.environ.get('DJANGO_ALLOWED_HOSTS') or os.environ.get('ALLOWED_HOSTS')
+if _raw_allowed_hosts:
+    ALLOWED_HOSTS = [item.strip() for item in _raw_allowed_hosts.split(',') if item.strip()]
+    if _domain_host and '*' not in ALLOWED_HOSTS and _domain_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_domain_host)
+elif _domain_host:
+    ALLOWED_HOSTS = [_domain_host, 'web', 'localhost', '127.0.0.1']
+else:
+    ALLOWED_HOSTS = ['*'] if DEBUG else ['web', 'localhost', '127.0.0.1']
+
+_csrf_defaults = [
+    '.onrender.com',
+    '.railway.app',
+    'localhost:8000',
+    '127.0.0.1:8000',
+    'localhost',
+    '127.0.0.1',
 ]
+_csrf_extra = _env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
+if DOMAIN:
+    _csrf_extra.append(DOMAIN)
+
+CSRF_TRUSTED_ORIGINS = []
+for _origin in _csrf_defaults + _csrf_extra:
+    _host = _normalizar_csrf_host(_origin)
+    if _host and _host not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_host)
+
+# O proxy reverso (Caddy) encerra o TLS e repassa HTTP interno ao Django com estes cabeçalhos
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
+
+# Em produção (DEBUG=False), restringe cookies de sessão e CSRF a conexões HTTPS
+if not DEBUG:
+    _cookie_secure = _env_bool('DJANGO_COOKIE_SECURE', True)
+    SESSION_COOKIE_SECURE = _cookie_secure
+    CSRF_COOKIE_SECURE = _cookie_secure
 
 # Application definition
 
@@ -88,10 +149,11 @@ WSGI_APPLICATION = 'unifood.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/3.2/ref/settings/#databases
 
+_database_url = os.environ.get('DATABASE_URL', '').strip()
 DATABASES = {
-    'default': dj_database_url.config(
-        default=f'sqlite:///{BASE_DIR / "db.sqlite3"}',
-        conn_max_age=600
+    'default': dj_database_url.parse(
+        _database_url or f'sqlite:///{BASE_DIR / "db.sqlite3"}',
+        conn_max_age=600,
     )
 }
 
@@ -136,9 +198,8 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 
-LOGIN_REDIRECT_URL = '/'
-LOGOUT_REDIRECT_URL = '/login/'
 LOGIN_REDIRECT_URL = '/redirecionar/'
+LOGOUT_REDIRECT_URL = '/login/'
 LOGIN_URL = '/login/'
 
 # Integração distribuída: API REST interna + fila de eventos (Redis)

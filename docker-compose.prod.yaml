@@ -1,0 +1,123 @@
+# Stack de produção IaaS com segmentação em duas redes:
+# - frontend: borda pública (apenas Caddy, portas 80/443)
+# - backend: rede privada interna (Caddy <-> Web <-> Bot/Redis/PostgreSQL)
+services:
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-unifood}
+      POSTGRES_USER: ${POSTGRES_USER:-unifood}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-unifood} -d ${POSTGRES_DB:-unifood}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # AOF persiste a fila de eventos em disco para evitar perda de notificações ao reiniciar
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - backend
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Defina DJANGO_SECRET_KEY no .env}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
+      DOMAIN: ${DOMAIN:?Defina DOMAIN no .env}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-}
+      DJANGO_COOKIE_SECURE: ${DJANGO_COOKIE_SECURE:-True}
+      DATABASE_URL: postgres://${POSTGRES_USER:-unifood}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-unifood}
+      UNIFOOD_API_KEY: ${UNIFOOD_API_KEY:?Defina UNIFOOD_API_KEY no .env}
+      REDIS_URL: redis://redis:6379/0
+      REDIS_EVENT_QUEUE: ${REDIS_EVENT_QUEUE:-unifood:eventos:pedidos}
+      DJANGO_SUPERUSER_USERNAME: ${DJANGO_SUPERUSER_USERNAME:-}
+      DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-}
+      DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-3}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=3).status == 200 else 1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - backend
+
+  bot:
+    build: ./services/telegram_bot
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PYTHONUNBUFFERED: "1"
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?Defina TELEGRAM_BOT_TOKEN no .env}
+      UNIFOOD_API_URL: http://web:8000/api/v1
+      UNIFOOD_API_KEY: ${UNIFOOD_API_KEY}
+      REDIS_URL: redis://redis:6379/0
+      REDIS_EVENT_QUEUE: ${REDIS_EVENT_QUEUE:-unifood:eventos:pedidos}
+    networks:
+      - backend
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - frontend
+      - backend
+
+# Volumes nomeados preservam banco, fila Redis e certificados TLS entre recriações de containers
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
