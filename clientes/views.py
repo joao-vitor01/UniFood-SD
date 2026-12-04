@@ -1,7 +1,36 @@
-from django.shortcuts import render, redirect
+import logging
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.models import User
+from django.core.mail import send_mail
+from django.shortcuts import render, redirect
+
 from .forms import CadastroClienteForm
+
+logger = logging.getLogger(__name__)
+
+
+def _enviar_email_boas_vindas(cliente, username):
+    assunto = '[UniFood] Bem-vindo(a) à Cantina Universitária!'
+    mensagem = (
+        f'Olá, {cliente.nome}!\n\n'
+        f'Sua conta no UniFood foi criada com sucesso.\n'
+        f'Usuário de acesso: {username}\n\n'
+        f'Você já pode fazer login para acompanhar o cardápio e seus pedidos.\n\n'
+        f'Equipe UniFood'
+    )
+    try:
+        send_mail(
+            subject=assunto,
+            message=mensagem,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[cliente.email],
+            fail_silently=True,
+        )
+    except Exception as exc:
+        logger.warning('Falha ao enviar e-mail de boas-vindas para %s: %s', cliente.email, exc)
+
 
 def cadastrar_cliente(request):
     if request.method == 'POST':
@@ -26,6 +55,8 @@ def cadastrar_cliente(request):
             cliente = form.save(commit=False)
             cliente.user = user
             cliente.save()
+
+            _enviar_email_boas_vindas(cliente, username)
 
             messages.success(request, "Conta criada com sucesso! Faça login para continuar.")
             return redirect('login')  # <-- Redireciona para o login

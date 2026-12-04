@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}UniFood - Recuperação de Senha{% endblock %}</title>
+    <style>
+        :root {
+            --brand-orange: #d94e1e;
+            --brand-orange-hover: #b83d15;
+            --text-main: #333;
+            --text-muted: #777;
+            --bg-body: #f8f9fc;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .auth-card {
+            background: #ffffff;
+            width: 100%;
+            max-width: 440px;
+            padding: 40px 32px;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+            border: 1px solid #eee;
+        }
+
+        .brand-header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .brand-header .logo {
+            font-size: 28px;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+
+        .brand-header .logo span {
+            color: var(--brand-orange);
+        }
+
+        .brand-header h1 {
+            font-size: 20px;
+            margin-bottom: 6px;
+            color: var(--text-main);
+        }
+
+        .brand-header p {
+            font-size: 14px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #444;
+            margin-bottom: 6px;
+        }
+
+        input[type="text"],
+        input[type="email"],
+        input[type="password"] {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus,
+        input[type="email"]:focus,
+        input[type="password"]:focus {
+            border-color: var(--brand-orange);
+        }
+
+        .help-text {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 6px;
+            line-height: 1.45;
+        }
+
+        .help-text ul {
+            margin-top: 6px;
+            padding-left: 18px;
+        }
+
+        .field-errors {
+            list-style: none;
+            color: #c53030;
+            font-size: 12px;
+            margin-top: 6px;
+        }
+
+        .btn-submit {
+            display: block;
+            width: 100%;
+            padding: 13px;
+            background-color: var(--brand-orange);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            text-decoration: none;
+            transition: background-color 0.2s;
+            margin-top: 8px;
+        }
+
+        .btn-submit:hover {
+            background-color: var(--brand-orange-hover);
+        }
+
+        .alert {
+            padding: 12px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        .alert-error {
+            background-color: #fdf2f2;
+            color: #c53030;
+            border: 1px solid #f8d7da;
+        }
+
+        .alert-success {
+            background-color: #def7ec;
+            color: #03543f;
+            border: 1px solid #bcf0da;
+        }
+
+        .alert-info {
+            background-color: #e1effe;
+            color: #1e429f;
+            border: 1px solid #b4c6fc;
+        }
+
+        .auth-footer {
+            margin-top: 24px;
+            padding-top: 18px;
+            border-top: 1px solid #f0f0f0;
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .auth-footer a {
+            color: var(--brand-orange);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .auth-footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="auth-card">
+        <div class="brand-header">
+            <div class="logo"><span>🍔</span> UniFood</div>
+            {% block header %}{% endblock %}
+        </div>
+
+        {% block content %}{% endblock %}
+
+        {% block footer %}
+        <div class="auth-footer">
+            Lembrou a senha? <a href="{% url 'login' %}">Voltar para o login</a>
+        </div>
+        {% endblock %}
+    </div>
+</body>
+</html>

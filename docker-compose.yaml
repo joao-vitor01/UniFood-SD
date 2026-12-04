@@ -54,6 +54,14 @@ services:
       - UNIFOOD_API_KEY=${UNIFOOD_API_KEY:-unifood-dev-api-key}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - REDIS_EVENT_QUEUE=${REDIS_EVENT_QUEUE:-unifood:eventos:pedidos}
+      - EMAIL_BACKEND=${EMAIL_BACKEND:-}
+      - EMAIL_HOST=${EMAIL_HOST:-}
+      - EMAIL_PORT=${EMAIL_PORT:-587}
+      - EMAIL_USE_TLS=${EMAIL_USE_TLS:-True}
+      - EMAIL_USE_SSL=${EMAIL_USE_SSL:-False}
+      - EMAIL_HOST_USER=${EMAIL_HOST_USER:-}
+      - EMAIL_HOST_PASSWORD=${EMAIL_HOST_PASSWORD:-}
+      - DEFAULT_FROM_EMAIL=${DEFAULT_FROM_EMAIL:-}
 
   bot:
     build: ./services/telegram_bot
