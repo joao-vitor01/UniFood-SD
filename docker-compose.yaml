@@ -1,9 +1,20 @@
-version: '3.8'
-
 services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-unifood}
+      - POSTGRES_USER=${POSTGRES_USER:-unifood}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-unifood}
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-unifood} -d ${POSTGRES_DB:-unifood}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   redis:
     image: redis:7-alpine
-    container_name: unifood_redis
     command: redis-server --appendonly yes
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -13,23 +24,25 @@ services:
 
   web:
     build: .
-    container_name: unifood_app
     command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - .:/app
     ports:
       - "8000:8000"
     depends_on:
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       - PYTHONUNBUFFERED=1
+      - DATABASE_URL=${DATABASE_URL:-postgres://${POSTGRES_USER:-unifood}:${POSTGRES_PASSWORD:-unifood}@db:5432/${POSTGRES_DB:-unifood}}
       - UNIFOOD_API_KEY=${UNIFOOD_API_KEY:-unifood-dev-api-key}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - REDIS_EVENT_QUEUE=${REDIS_EVENT_QUEUE:-unifood:eventos:pedidos}
 
   bot:
     build: ./services/telegram_bot
-    container_name: unifood_bot
     volumes:
       - ./services/telegram_bot:/app
     depends_on:
@@ -42,3 +55,6 @@ services:
       - UNIFOOD_API_KEY=${UNIFOOD_API_KEY:-unifood-dev-api-key}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - REDIS_EVENT_QUEUE=${REDIS_EVENT_QUEUE:-unifood:eventos:pedidos}
+
+volumes:
+  postgres_dev_data:

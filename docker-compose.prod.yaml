@@ -1,5 +1,6 @@
-# Stack de produção IaaS: apenas o Caddy expõe portas 80/443; db, redis, web e bot
-# comunicam-se exclusivamente pela rede privada interna (unifood_net).
+# Stack de produção IaaS com segmentação em duas redes:
+# - frontend: borda pública (apenas Caddy, portas 80/443)
+# - backend: rede privada interna (Caddy <-> Web <-> Bot/Redis/PostgreSQL)
 services:
   db:
     image: postgres:15-alpine
@@ -16,7 +17,7 @@ services:
       timeout: 5s
       retries: 10
     networks:
-      - unifood_net
+      - backend
 
   redis:
     image: redis:7-alpine
@@ -31,7 +32,7 @@ services:
       timeout: 3s
       retries: 5
     networks:
-      - unifood_net
+      - backend
 
   web:
     build: .
@@ -69,7 +70,7 @@ services:
       retries: 10
       start_period: 25s
     networks:
-      - unifood_net
+      - backend
 
   bot:
     build: ./services/telegram_bot
@@ -87,7 +88,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       REDIS_EVENT_QUEUE: ${REDIS_EVENT_QUEUE:-unifood:eventos:pedidos}
     networks:
-      - unifood_net
+      - backend
 
   caddy:
     image: caddy:2-alpine
@@ -105,7 +106,8 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     networks:
-      - unifood_net
+      - frontend
+      - backend
 
 # Volumes nomeados preservam banco, fila Redis e certificados TLS entre recriações de containers
 volumes:
@@ -115,5 +117,7 @@ volumes:
   caddy_config:
 
 networks:
-  unifood_net:
+  frontend:
+    driver: bridge
+  backend:
     driver: bridge

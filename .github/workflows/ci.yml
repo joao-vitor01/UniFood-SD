@@ -19,8 +19,8 @@ jobs:
 
       - name: Django system check e suíte de testes
         run: |
-          docker compose run --rm --no-deps web python manage.py check
-          docker compose run --rm --no-deps web python manage.py test
+          docker compose run --rm --no-deps -e DATABASE_URL= web python manage.py check
+          docker compose run --rm --no-deps -e DATABASE_URL= web python manage.py test
 
   test-bot:
     name: Testes Serviço Telegram Bot (Python 3.11)
@@ -53,11 +53,13 @@ jobs:
       - name: Validar sintaxe do entrypoint.sh
         run: bash -n entrypoint.sh
 
-      - name: Validar docker-compose.prod.yaml
+      - name: Validar docker-compose.yaml e docker-compose.prod.yaml
         env:
           DJANGO_SECRET_KEY: ci-dummy-secret
           DOMAIN: example.com
           POSTGRES_PASSWORD: ci-dummy-password
           UNIFOOD_API_KEY: ci-dummy-api-key
           TELEGRAM_BOT_TOKEN: ci-dummy-token
-        run: docker compose -f docker-compose.prod.yaml config -q
+        run: |
+          docker compose -f docker-compose.yaml config -q
+          docker compose -f docker-compose.prod.yaml config -q
