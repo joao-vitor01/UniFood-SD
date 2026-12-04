@@ -111,9 +111,9 @@
             {% if user.is_staff or user.is_superuser %}
                 <!-- Menu para Funcionários e Administradores -->
                 <a href="{% url 'home' %}" class="menu-item {% block home_active %}{% endblock %}">📋 Fila de Pedidos</a>
-                <a href="{%url 'estoque_diario'%}" class="menu-item {% block estoque_active %}{% endblock %}">📦 Estoque Diário</a>
+                <a href="{% url 'estoque_diario' %}" class="menu-item {% block stock_active %}{% endblock %}">📦 Estoque Diário</a>
                 <a href="{% url 'produtos' %}" class="menu-item {% block products_active %}{% endblock %}">🍴 Produtos/Categorias</a>
-                <a href="{%url 'pagamento'%}" class="menu-item {% block pagamentos_active %}{% endblock %}">💳 Pagamentos</a>
+                <a href="{% url 'pagamento' %}" class="menu-item {% block pagamentos_active %}{% endblock %}">💳 Pagamentos</a>
             {% else %}
                 <!-- Menu para Clientes / Alunos -->
                 <a href="{% url 'cardapio_cliente' %}" class="menu-item {% block cardapio_active %}active{% endblock %}">🍽️ Cardápio</a>

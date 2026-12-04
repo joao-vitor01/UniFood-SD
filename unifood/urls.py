@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
-from django.urls import path
+from django.urls import include, path
 
 from cantina.views import (
     avancar_status_pedido,
@@ -29,6 +29,8 @@ urlpatterns = [
     path('produtos/', listar_produtos, name='produtos'),
     path('estoque/', estoque_diario, name='estoque_diario'),
     path('pagamento/', pagamento, name='pagamento'),
+
+    path('api/v1/', include('api.urls')),
 
     path('admin/', admin.site.urls),
 ]

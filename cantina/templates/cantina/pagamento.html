@@ -2,6 +2,7 @@
 
 {% block title %}Pagamentos - UniFood{% endblock %}
 {% block home_active %}{% endblock %}
+{% block pagamentos_active %}active{% endblock %}
 
 {% block extra_styles %}
 <style>
@@ -136,12 +137,12 @@
                     <td class="payment-client">{{ item.pedido.cliente.nome }}</td>
                     <td><span class="payment-method">{{ item.metodo }}</span></td>
                     <td>
-                        {% if item.status == 'Aprovado' %}
-                            <span class="payment-status approved">{{ item.status }}</span>
-                        {% elif item.status == 'Recusado' %}
-                            <span class="payment-status rejected">{{ item.status }}</span>
+                        {% if item.status == 'confirmado' %}
+                            <span class="payment-status approved">{{ item.get_status_display }}</span>
+                        {% elif item.status == 'recusado' %}
+                            <span class="payment-status rejected">{{ item.get_status_display }}</span>
                         {% else %}
-                            <span class="payment-status">{{ item.status }}</span>
+                            <span class="payment-status">{{ item.get_status_display }}</span>
                         {% endif %}
                     </td>
                 </tr>
