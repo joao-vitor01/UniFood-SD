@@ -1,6 +1,8 @@
 from decimal import Decimal
 import json
+from unittest.mock import MagicMock, patch
 
+import redis
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -165,3 +167,72 @@ class ApiV1Tests(TestCase):
         pedidos = resp_lista.json()['pedidos']
         self.assertEqual(len(pedidos), 1)
         self.assertEqual(pedidos[0]['codigo_retirada'], pedido_json['codigo_retirada'])
+
+
+class HealthEndpointTests(TestCase):
+    def test_health_sem_redis_configurado_retorna_200(self):
+        with override_settings(REDIS_URL=''):
+            resp = self.client.get(reverse('api_health'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            resp.json(),
+            {
+                'status': 'ok',
+                'checks': {'database': 'ok', 'redis': 'unconfigured'},
+            },
+        )
+
+    @patch('api.views.redis.Redis.from_url')
+    def test_health_com_redis_ok_retorna_200(self, mock_from_url):
+        mock_client = MagicMock()
+        mock_client.ping.return_value = True
+        mock_from_url.return_value = mock_client
+
+        with override_settings(REDIS_URL='redis://redis:6379/0'):
+            resp = self.client.get(reverse('api_health'))
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            resp.json(),
+            {
+                'status': 'ok',
+                'checks': {'database': 'ok', 'redis': 'ok'},
+            },
+        )
+        mock_client.ping.assert_called_once()
+
+    @patch('api.views.redis.Redis.from_url')
+    def test_health_com_redis_offline_retorna_503(self, mock_from_url):
+        mock_client = MagicMock()
+        mock_client.ping.side_effect = redis.ConnectionError('redis indisponivel')
+        mock_from_url.return_value = mock_client
+
+        with override_settings(REDIS_URL='redis://redis:6379/0'):
+            resp = self.client.get(reverse('api_health'))
+
+        self.assertEqual(resp.status_code, 503)
+        self.assertEqual(
+            resp.json(),
+            {
+                'status': 'degraded',
+                'checks': {'database': 'ok', 'redis': 'error'},
+            },
+        )
+
+    @patch('api.views.connection.cursor', side_effect=RuntimeError('db down'))
+    def test_health_com_banco_offline_retorna_503(self, _mock_cursor):
+        with override_settings(REDIS_URL=''):
+            resp = self.client.get(reverse('api_health'))
+
+        self.assertEqual(resp.status_code, 503)
+        self.assertEqual(
+            resp.json(),
+            {
+                'status': 'degraded',
+                'checks': {'database': 'error', 'redis': 'unconfigured'},
+            },
+        )
+
+    def test_health_rejeita_post(self):
+        resp = self.client.post(reverse('api_health'))
+        self.assertEqual(resp.status_code, 405)
