@@ -1,0 +1,19 @@
+from django.urls import path
+
+from api.views import (
+    cardapio,
+    cliente_por_canal,
+    criar_cliente,
+    criar_pedido_api,
+    listar_pedidos_cliente,
+    vincular_canal,
+)
+
+urlpatterns = [
+    path('cardapio/', cardapio, name='api_cardapio'),
+    path('clientes/por-canal/', cliente_por_canal, name='api_cliente_por_canal'),
+    path('clientes/vincular-canal/', vincular_canal, name='api_vincular_canal'),
+    path('clientes/', criar_cliente, name='api_criar_cliente'),
+    path('clientes/<int:cliente_id>/pedidos/', listar_pedidos_cliente, name='api_listar_pedidos_cliente'),
+    path('pedidos/', criar_pedido_api, name='api_criar_pedido'),
+]

@@ -27,6 +27,28 @@ class Cliente(models.Model):
         return self.nome
 
 
+class CanalCliente(models.Model):
+    class Canal(models.TextChoices):
+        TELEGRAM = 'telegram', 'Telegram'
+        WHATSAPP = 'whatsapp', 'WhatsApp'
+
+    cliente = models.ForeignKey(Cliente, on_delete=models.CASCADE, related_name='canais')
+    canal = models.CharField(max_length=30, choices=Canal.choices)
+    identificador = models.CharField(max_length=100)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['canal', 'identificador'],
+                name='uniq_canal_identificador',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.cliente.nome} ({self.get_canal_display()}: {self.identificador})"
+
+
 class Pedido(models.Model):
     STATUS_CHOICES = [
         ('recebido', 'Recebido'),

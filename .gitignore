@@ -13,6 +13,9 @@ Thumbs.db
 .vagrant/
 
 credenciais.txt
+.env
 
 db.sqlite3
 staticfiles/
+
+Vagrantfile
