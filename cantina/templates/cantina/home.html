@@ -1,13 +1,13 @@
 {% extends 'cantina/base.html' %}
-{% load humanize %}
-{% block title %}UniFood - Fila de Pedidos{% endblock %}
+{% load humanize i18n %}
+{% block title %}UniFood - {% trans "Fila de Pedidos" %}{% endblock %}
 {% block home_active %}active{% endblock %}
 
 {% block content %}
 <div class="page-header">
-    <span class="page-title">Operação em tempo real</span>
-    <h1>Fila de pedidos</h1>
-    <p>Do recebimento à retirada, cada pedido no seu lugar.</p>
+    <span class="page-title">{% trans "Operação em tempo real" %}</span>
+    <h1>{% trans "Fila de pedidos" %}</h1>
+    <p>{% trans "Do recebimento à retirada, cada pedido no seu lugar." %}</p>
 </div>
 
 <div class="kanban-board">
@@ -15,7 +15,7 @@
     <!-- COLUNA: RECEBIDO -->
     <div class="kanban-col col-recebido">
         <div class="col-header">
-            <span>📥 Recebido</span>
+            <span>📥 {% trans "Recebido" %}</span>
             <span class="badge-count">{{ col_recebido.count }}</span>
         </div>
         
@@ -46,18 +46,18 @@
                 <span class="card-price">R$ {{ pedido.total|intcomma }}</span>
             </div>
             <a href="{% url 'avancar_status_pedido' pedido.id %}" class="btn-action btn-orange" style="text-decoration: none;">
-                ➡️ Iniciar preparo
+                ➡️ {% trans "Iniciar preparo" %}
             </a>
         </div>
         {% empty %}
-        <p style="color: #999; font-size: 13px; text-align: center; margin-top: 20px;">Nenhum pedido novo.</p>
+        <p style="color: #999; font-size: 13px; text-align: center; margin-top: 20px;">{% trans "Nenhum pedido novo." %}</p>
         {% endfor %}
     </div>
 
     <!-- COLUNA: EM PREPARO -->
     <div class="kanban-col col-preparo">
         <div class="col-header">
-            <span>🧑‍🍳 Em Preparo</span>
+            <span>🧑‍🍳 {% trans "Em Preparo" %}</span>
             <span class="badge-count">{{ col_preparo.count }}</span>
         </div>
         
@@ -88,18 +88,18 @@
                 <span class="card-price">R$ {{ pedido.total|intcomma }}</span>
             </div>
             <a href="{% url 'avancar_status_pedido' pedido.id %}" class="btn-action btn-orange" style="text-decoration: none;">
-                ✔️ Marcar pronto
+                ✔️ {% trans "Marcar pronto" %}
             </a>
         </div>
         {% empty %}
-        <p style="color: #999; font-size: 13px; text-align: center; margin-top: 20px;">Nenhum pedido em preparo.</p>
+        <p style="color: #999; font-size: 13px; text-align: center; margin-top: 20px;">{% trans "Nenhum pedido em preparo." %}</p>
         {% endfor %}
     </div>
 
     <!-- COLUNA: PRONTO -->
     <div class="kanban-col col-pronto">
         <div class="col-header">
-            <span>🛍️ Pronto</span>
+            <span>🛍️ {% trans "Pronto" %}</span>
             <span class="badge-count">{{ col_pronto.count }}</span>
         </div>
 
@@ -130,18 +130,18 @@
                 <span class="card-price">R$ {{ pedido.total|intcomma }}</span>
             </div>
             <a href="{% url 'avancar_status_pedido' pedido.id %}" class="btn-action btn-green" style="text-decoration: none;">
-                ✔️ Confirmar entrega
+                ✔️ {% trans "Confirmar entrega" %}
             </a>
         </div>
         {% empty %}
-        <p style="color: #999; font-size: 13px; text-align: center; margin-top: 20px;">Nenhum pedido pronto.</p>
+        <p style="color: #999; font-size: 13px; text-align: center; margin-top: 20px;">{% trans "Nenhum pedido pronto." %}</p>
         {% endfor %}
     </div>
 
     <!-- COLUNA: ENTREGUE -->
     <div class="kanban-col col-entregue">
         <div class="col-header">
-            <span>✅ Entregue</span>
+            <span>✅ {% trans "Entregue" %}</span>
             <span class="badge-count">{{ col_entregue.count }}</span>
         </div>
 
@@ -171,10 +171,10 @@
                 <span>Concluído · {{ pedido.criado_em|naturaltime }}</span>
                 <span class="card-price">R$ {{ pedido.total|intcomma }}</span>
             </div>
-            <button class="btn-action btn-disabled" disabled>Pedido entregue</button>
+            <button class="btn-action btn-disabled" disabled>{% trans "Pedido entregue" %}</button>
         </div>
         {% empty %}
-        <p style="color: #999; font-size: 13px; text-align: center; margin-top: 20px;">Nenhum histórico recente.</p>
+        <p style="color: #999; font-size: 13px; text-align: center; margin-top: 20px;">{% trans "Nenhum histórico recente." %}</p>
         {% endfor %}
     </div>
 

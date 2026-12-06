@@ -15,6 +15,14 @@ class CategoriaForm(forms.ModelForm):
         return nome
 
 class ProdutoForm(forms.ModelForm):
+    estoque_inicial = forms.IntegerField(
+        label='Estoque inicial (opcional)',
+        min_value=0,
+        initial=0,
+        required=False,
+        widget=forms.NumberInput(attrs={'class': 'form-input', 'min': '0'}),
+    )
+
     class Meta:
         model = Produto
         fields = ['nome', 'categoria', 'preco']
@@ -22,5 +30,4 @@ class ProdutoForm(forms.ModelForm):
             'nome': forms.TextInput(attrs={'class': 'form-input'}),
             'categoria': forms.Select(attrs={'class': 'form-input'}),
             'preco': forms.NumberInput(attrs={'class': 'form-input', 'min': '0.01', 'step': '0.01'}),
-
         }

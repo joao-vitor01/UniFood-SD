@@ -1,7 +1,7 @@
 {% extends 'cantina/base.html' %}
-{% load humanize %}
+{% load humanize i18n %}
 
-{% block title %}Estoque Diário - UniFood{% endblock %}
+{% block title %}{% trans "Estoque Diário" %} - UniFood{% endblock %}
 {% block home_active %}{% endblock %}
 {% block stock_active %}active{% endblock %}
 
@@ -92,6 +92,35 @@
         margin-bottom: 6px;
     }
 
+    .stock-edit-form {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .stock-edit-input {
+        width: 82px;
+        padding: 6px 8px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        font-size: 13px;
+    }
+
+    .stock-edit-btn {
+        padding: 6px 12px;
+        border: none;
+        border-radius: 6px;
+        background: var(--brand-orange);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .stock-edit-btn:hover {
+        background: var(--brand-orange-hover);
+    }
+
     @media (max-width: 640px) {
         .stock-toolbar { align-items: flex-start; flex-direction: column; }
         .stock-table th, .stock-table td { padding: 13px 14px; }
@@ -102,14 +131,16 @@
 {% block content %}
 <div class="stock-toolbar">
     <div class="page-header" style="margin-bottom: 0;">
-        <span class="page-title">Controle da cantina</span>
-        <h1>Estoque Diário</h1>
-        <p class="stock-note">Acompanhe as quantidades registradas para cada produto.</p>
+        <span class="page-title">{% trans "Controle da cantina" %}</span>
+        <h1>{% trans "Estoque Diário" %}</h1>
+        <p class="stock-note">{% trans "Acompanhe e ajuste as quantidades disponíveis de cada produto." %}</p>
     </div>
     <a href="{% url 'produtos' %}" class="btn-action btn-orange" style="width: auto; text-decoration: none;">
-        Ver produtos
+        {% trans "Ver produtos" %}
     </a>
 </div>
+
+{% include 'clientes/_mensagens.html' %}
 
 <section class="stock-card" aria-label="Itens do estoque diário">
     {% if estoque_diario %}
@@ -121,6 +152,7 @@
                     <th scope="col">Categoria</th>
                     <th scope="col">Quantidade</th>
                     <th scope="col">Data do registro</th>
+                    <th scope="col">Ajustar</th>
                 </tr>
             </thead>
             <tbody>
@@ -138,6 +170,13 @@
                         {% endif %}
                     </td>
                     <td>{{ estoque.data|naturalday:'d/m/Y'|capfirst }}</td>
+                    <td>
+                        <form method="post" action="{% url 'atualizar_estoque' estoque.id %}" class="stock-edit-form">
+                            {% csrf_token %}
+                            <input type="number" name="quantidade" min="0" value="{{ estoque.quantidade }}" class="stock-edit-input" aria-label="Nova quantidade para {{ estoque.produto.nome }}" required>
+                            <button type="submit" class="stock-edit-btn">{% trans "Salvar" %}</button>
+                        </form>
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>

@@ -1,7 +1,10 @@
+from functools import wraps
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.views.decorators.http import require_POST
 
 from .forms import CategoriaForm, ProdutoForm
@@ -16,6 +19,17 @@ from clientes.services import (
 from clientes.carrinho import obter_carrinho
 
 ITENS_POR_PAGINA = 10
+
+
+def _apenas_equipe_cantina(view_func):
+    """Restringe views operacionais da cantina a usuários staff ou superusuários."""
+    @login_required
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not (request.user.is_staff or request.user.is_superuser):
+            return redirect('cardapio_cliente')
+        return view_func(request, *args, **kwargs)
+    return _wrapped
 
 
 def _paginar_queryset(request, queryset, por_pagina=ITENS_POR_PAGINA):
@@ -33,12 +47,8 @@ def redirecionar_pos_login(request):
 
 
 # Página inicial do sistema (Kanban da Cantina)
-@login_required
+@_apenas_equipe_cantina
 def home(request):
-    # Proteção: impede que cliente acerte o Kanban direto pela URL
-    if not (request.user.is_staff or request.user.is_superuser):
-        return redirect('cardapio_cliente')
-
     pedidos = (
         Pedido.objects.select_related('cliente', 'pagamento')
         .prefetch_related('itens__produto')
@@ -55,7 +65,7 @@ def home(request):
 
 
 # Lista os Produtos e Categorias
-@login_required
+@_apenas_equipe_cantina
 def listar_produtos(request):
     categorias = Categoria.objects.order_by('nome')
     produtos_qs = Produto.objects.select_related('categoria').order_by('categoria__nome', 'nome')
@@ -73,7 +83,7 @@ def listar_produtos(request):
 
 
 # Página de cadastrar categoria
-@login_required
+@_apenas_equipe_cantina
 def cadastrar_categoria(request):
     if request.method == 'POST':
         form = CategoriaForm(request.POST)
@@ -89,12 +99,33 @@ def cadastrar_categoria(request):
     return render(request, 'cantina/categoria_form.html', {'form': form})
 
 
-# Avança o status do pedido no Kanban
-@login_required
-def avancar_status_pedido(request, pedido_id):
-    if not (request.user.is_staff or request.user.is_superuser):
-        return redirect('cardapio_cliente')
+# Página de cadastrar produto (com opção de já registrar o estoque inicial)
+@_apenas_equipe_cantina
+def cadastrar_produto(request):
+    if request.method == 'POST':
+        form = ProdutoForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                produto = form.save()
+                estoque_inicial = form.cleaned_data.get('estoque_inicial')
+                if estoque_inicial is not None:
+                    EstoqueDiario.objects.create(
+                        produto=produto,
+                        quantidade=estoque_inicial,
+                    )
+            messages.success(request, f'Produto "{produto.nome}" cadastrado com sucesso!')
+            return redirect('produtos')
+        else:
+            messages.error(request, 'Erro no formulário. Verifique os dados informados.')
+    else:
+        form = ProdutoForm()
 
+    return render(request, 'cantina/produto_form.html', {'form': form})
+
+
+# Avança o status do pedido no Kanban
+@_apenas_equipe_cantina
+def avancar_status_pedido(request, pedido_id):
     pedido = get_object_or_404(
         Pedido.objects.select_related('cliente').prefetch_related('cliente__canais', 'itens__produto'),
         id=pedido_id,
@@ -133,7 +164,7 @@ def cardapio_cliente(request):
     return render(request, 'clientes/cardapio.html', context)
 
 
-@login_required
+@_apenas_equipe_cantina
 def estoque_diario(request):
     estoque_qs = EstoqueDiario.objects.select_related('produto__categoria').order_by('-data', 'produto__nome')
     page_obj = _paginar_queryset(request, estoque_qs)
@@ -147,7 +178,30 @@ def estoque_diario(request):
     )
 
 
-@login_required
+@_apenas_equipe_cantina
+@require_POST
+def atualizar_estoque(request, estoque_id):
+    estoque = get_object_or_404(EstoqueDiario.objects.select_related('produto'), pk=estoque_id)
+    try:
+        nova_qtd = int(request.POST.get('quantidade', ''))
+    except (TypeError, ValueError):
+        messages.error(request, 'Informe uma quantidade inteira válida.')
+        return redirect('estoque_diario')
+
+    if nova_qtd < 0:
+        messages.error(request, 'A quantidade em estoque não pode ser negativa.')
+        return redirect('estoque_diario')
+
+    estoque.quantidade = nova_qtd
+    estoque.save(update_fields=['quantidade'])
+    messages.success(
+        request,
+        f'Estoque de "{estoque.produto.nome}" atualizado para {nova_qtd} un.',
+    )
+    return redirect('estoque_diario')
+
+
+@_apenas_equipe_cantina
 def pagamento(request):
     pagamentos_qs = (
         Pagamento.objects.select_related('pedido__cliente')
@@ -165,12 +219,9 @@ def pagamento(request):
     )
 
 
-@login_required
+@_apenas_equipe_cantina
 @require_POST
 def confirmar_pagamento_balcao(request, pagamento_id):
-    if not (request.user.is_staff or request.user.is_superuser):
-        return redirect('cardapio_cliente')
-
     pag = get_object_or_404(Pagamento.objects.select_related('pedido'), pk=pagamento_id)
     if confirmar_pagamento(pag):
         messages.success(

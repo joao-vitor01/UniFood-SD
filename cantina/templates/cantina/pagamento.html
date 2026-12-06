@@ -1,7 +1,7 @@
 {% extends 'cantina/base.html' %}
-{% load humanize %}
+{% load humanize i18n %}
 
-{% block title %}Pagamentos - UniFood{% endblock %}
+{% block title %}{% trans "Pagamentos" %} - UniFood{% endblock %}
 {% block home_active %}{% endblock %}
 {% block pagamentos_active %}active{% endblock %}
 
@@ -126,9 +126,9 @@
 {% block content %}
 <div class="payment-toolbar">
     <div class="page-header" style="margin-bottom: 0;">
-        <span class="page-title">Controle financeiro</span>
-        <h1>Pagamentos</h1>
-        <p class="payment-note">Consulte o método e o status dos pagamentos dos pedidos.</p>
+        <span class="page-title">{% trans "Controle financeiro" %}</span>
+        <h1>{% trans "Pagamentos" %}</h1>
+        <p class="payment-note">{% trans "Consulte o método e o status dos pagamentos dos pedidos." %}</p>
     </div>
 </div>
 
@@ -172,7 +172,7 @@
                         {% if item.status == 'pendente' %}
                         <form method="post" action="{% url 'confirmar_pagamento_balcao' item.id %}" style="margin: 0;">
                             {% csrf_token %}
-                            <button type="submit" class="btn-confirm-pay">✅ Confirmar</button>
+                            <button type="submit" class="btn-confirm-pay">✅ {% trans "Confirmar" %}</button>
                         </form>
                         {% elif item.confirmado_em %}
                             <span class="payment-client" style="font-size: 12px;">{{ item.confirmado_em|naturaltime }}</span>

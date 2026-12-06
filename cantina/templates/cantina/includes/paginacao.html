@@ -1,30 +1,30 @@
-{% load humanize %}
+{% load humanize i18n %}
 {% if page_obj and page_obj.paginator.count %}
-<nav class="pagination-bar" aria-label="Navegação de páginas">
+<nav class="pagination-bar" aria-label="{% trans 'Navegação de páginas' %}">
     <span class="pagination-summary">
-        Mostrando {{ page_obj.start_index|intcomma }}–{{ page_obj.end_index|intcomma }} de {{ page_obj.paginator.count|intcomma }} registros
+        {% trans "Mostrando" %} {{ page_obj.start_index|intcomma }}–{{ page_obj.end_index|intcomma }} {% trans "de" %} {{ page_obj.paginator.count|intcomma }} {% trans "registros" %}
     </span>
 
     {% if page_obj.paginator.num_pages > 1 %}
     <div class="pagination-controls">
         {% if page_obj.has_previous %}
-            <a class="pagination-btn" href="?page=1">&laquo; Primeira</a>
-            <a class="pagination-btn" href="?page={{ page_obj.previous_page_number }}">&lsaquo; Anterior</a>
+            <a class="pagination-btn" href="?page=1">&laquo; {% trans "Primeira" %}</a>
+            <a class="pagination-btn" href="?page={{ page_obj.previous_page_number }}">&lsaquo; {% trans "Anterior" %}</a>
         {% else %}
-            <span class="pagination-btn disabled">&laquo; Primeira</span>
-            <span class="pagination-btn disabled">&lsaquo; Anterior</span>
+            <span class="pagination-btn disabled">&laquo; {% trans "Primeira" %}</span>
+            <span class="pagination-btn disabled">&lsaquo; {% trans "Anterior" %}</span>
         {% endif %}
 
         <span class="pagination-current">
-            Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}
+            {% trans "Página" %} {{ page_obj.number }} {% trans "de" %} {{ page_obj.paginator.num_pages }}
         </span>
 
         {% if page_obj.has_next %}
-            <a class="pagination-btn" href="?page={{ page_obj.next_page_number }}">Próxima &rsaquo;</a>
-            <a class="pagination-btn" href="?page={{ page_obj.paginator.num_pages }}">Última &raquo;</a>
+            <a class="pagination-btn" href="?page={{ page_obj.next_page_number }}">{% trans "Próxima" %} &rsaquo;</a>
+            <a class="pagination-btn" href="?page={{ page_obj.paginator.num_pages }}">{% trans "Última" %} &raquo;</a>
         {% else %}
-            <span class="pagination-btn disabled">Próxima &rsaquo;</span>
-            <span class="pagination-btn disabled">Última &raquo;</span>
+            <span class="pagination-btn disabled">{% trans "Próxima" %} &rsaquo;</span>
+            <span class="pagination-btn disabled">{% trans "Última" %} &raquo;</span>
         {% endif %}
     </div>
     {% endif %}
