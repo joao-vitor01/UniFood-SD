@@ -402,7 +402,7 @@ def webhook_mercadopago(request):
         logger.warning('Webhook Mercado Pago rejeitado: assinatura x-signature inválida.')
         return JsonResponse({'erro': 'Assinatura inválida.'}, status=401)
 
-    if tipo != 'payment' or not data_id:
+    if tipo not in ('order', 'payment') or not data_id:
         return JsonResponse({'ok': True, 'ignorado': True}, status=200)
 
     if not mercadopago_configurado():

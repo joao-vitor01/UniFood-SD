@@ -99,14 +99,31 @@ def _requisicao_mercadopago(method, path, payload=None, extra_headers=None):
         raise ErroMercadoPago('Resposta inválida da API do Mercado Pago.') from exc
 
 
+def _extrair_dados_pix_order(dados):
+    """Extrai dados de Pix da resposta da Orders API (/v1/orders)."""
+    transactions = dados.get('transactions') or {}
+    payments = transactions.get('payments') or []
+    primeiro_pag = payments[0] if payments else {}
+    pm = primeiro_pag.get('payment_method') or {}
+    poi = (primeiro_pag.get('point_of_interaction') or {}).get('transaction_data') or {}
+
+    return {
+        'qr_code': pm.get('qr_code') or poi.get('qr_code') or '',
+        'qr_code_base64': pm.get('qr_code_base64') or poi.get('qr_code_base64') or '',
+        'ticket_url': pm.get('ticket_url') or poi.get('ticket_url') or '',
+        'payment_status': (primeiro_pag.get('status') or '').lower(),
+    }
+
+
 def criar_cobranca_pix(pedido):
-    """Cria (ou reaproveita) uma cobrança Pix no Mercado Pago para o pedido."""
+    """Cria (ou reaproveita) uma ordem Pix na Orders API (/v1/orders) do Mercado Pago."""
     pagamento = pedido.pagamento
     if pagamento.external_id and pagamento.qr_code:
         return pagamento
 
-    minutos = getattr(settings, 'MERCADOPAGO_PIX_EXPIRATION_MINUTES', 30)
+    minutos = max(1, int(getattr(settings, 'MERCADOPAGO_PIX_EXPIRATION_MINUTES', 30)))
     expira_em = timezone.now() + timedelta(minutes=minutos)
+    valor_str = f'{round(pedido.total, 2):.2f}'
 
     cliente = pedido.cliente
     partes_nome = (cliente.nome or 'Cliente UniFood').strip().split()
@@ -126,37 +143,46 @@ def criar_cobranca_pix(pedido):
         }
 
     payload = {
-        'transaction_amount': float(round(pedido.total, 2)),
+        'type': 'online',
+        'processing_mode': 'automatic',
+        'total_amount': valor_str,
         'description': f'UniFood - Pedido {pedido.codigo_retirada}',
-        'payment_method_id': 'pix',
         'external_reference': str(pedido.id),
-        'date_of_expiration': _formatar_data_mp(expira_em),
         'payer': payer,
+        'transactions': {
+            'payments': [
+                {
+                    'amount': valor_str,
+                    'expiration_time': f'PT{minutos}M',
+                    'payment_method': {
+                        'id': 'pix',
+                        'type': 'bank_transfer',
+                    },
+                }
+            ]
+        },
     }
-
-    notification_url = getattr(settings, 'MERCADOPAGO_NOTIFICATION_URL', '').strip()
-    if notification_url:
-        payload['notification_url'] = notification_url
 
     # Envia X-Idempotency-Key fixa por pedido para evitar cobrança duplicada em retentativas de rede
     dados = _requisicao_mercadopago(
         'POST',
-        '/v1/payments',
+        '/v1/orders',
         payload=payload,
         extra_headers={'X-Idempotency-Key': f'unifood-pedido-{pedido.id}'},
     )
 
-    tx_data = (dados.get('point_of_interaction') or {}).get('transaction_data') or {}
+    pix_info = _extrair_dados_pix_order(dados)
     pagamento.external_id = str(dados.get('id') or '')
-    pagamento.qr_code = tx_data.get('qr_code') or ''
-    pagamento.qr_code_base64 = tx_data.get('qr_code_base64') or ''
-    pagamento.ticket_url = tx_data.get('ticket_url') or ''
+    pagamento.qr_code = pix_info['qr_code']
+    pagamento.qr_code_base64 = pix_info['qr_code_base64']
+    pagamento.ticket_url = pix_info['ticket_url']
     pagamento.expira_em = _parse_data_mp(dados.get('date_of_expiration')) or expira_em
     pagamento.save(
         update_fields=['external_id', 'qr_code', 'qr_code_base64', 'ticket_url', 'expira_em']
     )
 
-    if (dados.get('status') or '').lower() == 'approved':
+    order_status = (dados.get('status') or '').lower()
+    if order_status in ('processed', 'paid', 'approved') or pix_info['payment_status'] in ('processed', 'approved'):
         confirmar_pagamento(pagamento)
         pagamento.refresh_from_db()
 
@@ -164,11 +190,11 @@ def criar_cobranca_pix(pedido):
 
 
 def consultar_cobranca(external_id):
-    """Consulta o status real de um pagamento diretamente na API do Mercado Pago."""
+    """Consulta o status real de uma ordem diretamente na Orders API (/v1/orders/{id})."""
     identificador = str(external_id or '').strip()
     if not identificador:
         raise ErroMercadoPago('Identificador de cobrança inválido.')
-    return _requisicao_mercadopago('GET', f'/v1/payments/{identificador}')
+    return _requisicao_mercadopago('GET', f'/v1/orders/{identificador}')
 
 
 def validar_assinatura_webhook(request, data_id=''):
@@ -222,6 +248,7 @@ def processar_notificacao_pagamento(external_id):
     dados = consultar_cobranca(external_id)
     mp_id = str(dados.get('id') or external_id)
     mp_status = (dados.get('status') or '').lower()
+    pix_info = _extrair_dados_pix_order(dados)
     external_reference = str(dados.get('external_reference') or '').strip()
 
     pagamento = Pagamento.objects.select_related('pedido').filter(external_id=mp_id).first()
@@ -241,9 +268,9 @@ def processar_notificacao_pagamento(external_id):
         }
 
     alterado = False
-    if mp_status == 'approved':
+    if mp_status in ('processed', 'paid', 'approved') or pix_info['payment_status'] in ('processed', 'approved'):
         alterado = confirmar_pagamento(pagamento, external_id=mp_id)
-    elif mp_status in ('rejected', 'cancelled', 'refunded', 'charged_back'):
+    elif mp_status in ('failed', 'canceled', 'cancelled', 'expired', 'rejected', 'refunded', 'charged_back'):
         alterado = recusar_pagamento(pagamento)
 
     pagamento.refresh_from_db()

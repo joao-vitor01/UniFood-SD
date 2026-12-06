@@ -68,42 +68,49 @@ class MercadoPagoServiceTests(TestCase):
 
     @override_settings(
         MERCADOPAGO_ACCESS_TOKEN='APP_USR-test-token',
-        MERCADOPAGO_NOTIFICATION_URL='https://unifood.site/api/v1/webhooks/mercadopago/',
         MERCADOPAGO_PIX_EXPIRATION_MINUTES=30,
     )
     @patch('clientes.services.mercadopago.urllib.request.urlopen')
     def test_criar_cobranca_pix_envia_idempotency_key_e_salva_dados(self, mock_urlopen):
         png_b64 = base64.b64encode(b'\x89PNG\r\n\x1a\nfake').decode('ascii')
         mock_urlopen.return_value = _FakeHttpResponse({
-            'id': 987654321,
-            'status': 'pending',
-            'date_of_expiration': '2026-12-06T22:00:00.000-03:00',
-            'point_of_interaction': {
-                'transaction_data': {
-                    'qr_code': '00020126580014BR.GOV.BCB.PIX-MOCK',
-                    'qr_code_base64': png_b64,
-                    'ticket_url': 'https://www.mercadopago.com.br/payments/987654321/ticket',
-                }
+            'id': 'ORDTST01M96QQ7ACWZN3JSK5HTDK2Q7D',
+            'status': 'action_required',
+            'transactions': {
+                'payments': [
+                    {
+                        'id': 'PAYTST01',
+                        'status': 'action_required',
+                        'payment_method': {
+                            'id': 'pix',
+                            'type': 'bank_transfer',
+                            'qr_code': '00020126580014BR.GOV.BCB.PIX-MOCK',
+                            'qr_code_base64': png_b64,
+                            'ticket_url': 'https://www.mercadopago.com.br/payments/987654321/ticket',
+                        },
+                    }
+                ]
             },
         })
 
         pag = criar_cobranca_pix(self.pedido)
-        self.assertEqual(pag.external_id, '987654321')
+        self.assertEqual(pag.external_id, 'ORDTST01M96QQ7ACWZN3JSK5HTDK2Q7D')
         self.assertEqual(pag.qr_code, '00020126580014BR.GOV.BCB.PIX-MOCK')
         self.assertEqual(pag.qr_code_base64, png_b64)
         self.assertIn('mercadopago.com.br', pag.ticket_url)
         self.assertIsNotNone(pag.expira_em)
 
         req_enviada = mock_urlopen.call_args[0][0]
-        self.assertEqual(req_enviada.full_url, 'https://api.mercadopago.com/v1/payments')
+        self.assertEqual(req_enviada.full_url, 'https://api.mercadopago.com/v1/orders')
         self.assertEqual(req_enviada.get_header('Authorization'), 'Bearer APP_USR-test-token')
         self.assertEqual(req_enviada.get_header('X-idempotency-key'), f'unifood-pedido-{self.pedido.id}')
         body = json.loads(req_enviada.data.decode('utf-8'))
-        self.assertEqual(body['transaction_amount'], 15.0)
-        self.assertEqual(body['payment_method_id'], 'pix')
+        self.assertEqual(body['type'], 'online')
+        self.assertEqual(body['total_amount'], '15.00')
         self.assertEqual(body['external_reference'], str(self.pedido.id))
-        self.assertEqual(body['notification_url'], 'https://unifood.site/api/v1/webhooks/mercadopago/')
         self.assertEqual(body['payer']['identification']['number'], '52998224725')
+        self.assertEqual(body['transactions']['payments'][0]['expiration_time'], 'PT30M')
+        self.assertEqual(body['transactions']['payments'][0]['payment_method']['id'], 'pix')
 
         # Segunda chamada reaproveita dados já salvos sem chamar API novamente
         criar_cobranca_pix(self.pedido)
@@ -204,16 +211,17 @@ class WebhookMercadoPagoApiTests(TestCase):
         self, mock_consultar, mock_publicar,
     ):
         mock_consultar.return_value = {
-            'id': 777111,
-            'status': 'approved',
+            'id': 'ORD777111',
+            'status': 'processed',
             'external_reference': str(self.pedido.id),
+            'transactions': {'payments': [{'status': 'processed'}]},
         }
-        sig = _assinar_webhook('secret-webhook', '777111', request_id='req-1')
+        sig = _assinar_webhook('secret-webhook', 'ORD777111', request_id='req-1')
         headers = {'HTTP_X_SIGNATURE': sig, 'HTTP_X_REQUEST_ID': 'req-1'}
-        payload = json.dumps({'type': 'payment', 'data': {'id': '777111'}})
+        payload = json.dumps({'type': 'order', 'action': 'order.processed', 'data': {'id': 'ORD777111'}})
 
         resp1 = self.client.post(
-            f'{self.webhook_url}?data.id=777111',
+            f'{self.webhook_url}?data.id=ORD777111',
             data=payload,
             content_type='application/json',
             **headers,
@@ -226,7 +234,7 @@ class WebhookMercadoPagoApiTests(TestCase):
 
         # Reenvio duplicado do mesmo webhook -> 200, idempotente, sem segundo evento
         resp2 = self.client.post(
-            f'{self.webhook_url}?data.id=777111',
+            f'{self.webhook_url}?data.id=ORD777111',
             data=payload,
             content_type='application/json',
             **headers,
