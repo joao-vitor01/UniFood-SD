@@ -1,0 +1,105 @@
+{% extends 'cantina/base.html' %}
+{% load humanize %}
+
+{% block title %}UniFood - Meus Pedidos{% endblock %}
+
+{# Marca "Meus Pedidos" como a página ativa no menu lateral (e desmarca o Cardápio) #}
+{% block cardapio_active %}{% endblock %}
+{% block meus_pedidos_active %}active{% endblock %}
+
+{# Estilos só desta página: cores das etiquetas de status do pedido e do pagamento #}
+{% block extra_styles %}
+<style>
+    .pedido-card { background: white; border: 1px solid #e0e0e0; border-radius: 10px; padding: 18px; margin-bottom: 16px; max-width: 820px; }
+    .pedido-topo { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+    .pedido-codigo-legenda { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .5px; }
+    .pedido-codigo { font-size: 28px; font-weight: 800; }
+    .pedido-quando { font-size: 13px; color: #777; }
+
+    .etiqueta { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; }
+    .status-recebido  { background: #eef4ff; color: #2b5fb3; }
+    .status-preparo   { background: #fff3e0; color: #e65100; }
+    .status-pronto    { background: #e2f4e8; color: #257845; }
+    .status-entregue  { background: #eeeeee; color: #555555; }
+    .pag-pendente   { background: #fff3e0; color: #e65100; }
+    .pag-confirmado { background: #e2f4e8; color: #257845; }
+    .pag-recusado   { background: #fdecea; color: #c53030; }
+
+    .pedido-itens { margin: 14px 0; padding: 12px 0; border-top: 1px dashed #ddd; border-bottom: 1px dashed #ddd; }
+    .pedido-item { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; }
+    .pedido-rodape { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .pedido-total { font-size: 20px; font-weight: 800; color: #d94e1e; }
+    .pedido-dica { margin-top: 12px; font-size: 13px; color: #555; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <span class="page-title">Acompanhe</span>
+    <h1>Meus pedidos</h1>
+    <p>Use o código de retirada no balcão da cantina.</p>
+</div>
+
+{# Avisos (ex.: "Pedido registrado!") aparecem aqui #}
+{% include 'clientes/_mensagens.html' %}
+
+{# Repete o bloco abaixo uma vez para cada pedido da página #}
+{% for pedido in pedidos %}
+<div class="pedido-card">
+
+    {# Topo: código de retirada, status do pedido e quando foi feito #}
+    <div class="pedido-topo">
+        <div>
+            <div class="pedido-codigo-legenda">Código de retirada</div>
+            <div class="pedido-codigo">{{ pedido.codigo_retirada }}</div>
+        </div>
+        <div style="text-align: right;">
+            {# get_status_display mostra o texto bonito ("Em Preparo") em vez do código ("preparo") #}
+            <span class="etiqueta status-{{ pedido.status }}">{{ pedido.get_status_display }}</span>
+            <div class="pedido-quando">{{ pedido.criado_em|naturaltime }}</div>
+        </div>
+    </div>
+
+    {# Lista dos itens: quantidade, nome e subtotal de cada um #}
+    <div class="pedido-itens">
+        {% for item in pedido.itens.all %}
+        <div class="pedido-item">
+            <span>{{ item.quantidade }}x {{ item.produto.nome }}</span>
+            <span>R$ {{ item.subtotal|floatformat:2 }}</span>
+        </div>
+        {% endfor %}
+    </div>
+
+    {# Rodapé: situação do pagamento e total #}
+    <div class="pedido-rodape">
+        <div>
+            {% if pedido.pagamento %}
+            <span class="etiqueta pag-{{ pedido.pagamento.status }}">
+                Pagamento {{ pedido.pagamento.get_status_display|lower }}
+            </span>
+            {% endif %}
+        </div>
+        <div class="pedido-total">R$ {{ pedido.total|floatformat:2 }}</div>
+    </div>
+
+    {# Uma frase explicando o que fazer, conforme o status #}
+    {% if pedido.status == 'recebido' %}
+    <div class="pedido-dica">Seu pedido foi recebido e aguarda a cantina iniciar o preparo.</div>
+    {% elif pedido.status == 'preparo' %}
+    <div class="pedido-dica">A cantina está preparando o seu pedido.</div>
+    {% elif pedido.status == 'pronto' %}
+    <div class="pedido-dica"><strong>Pronto!</strong> Retire no balcão informando o código {{ pedido.codigo_retirada }}.</div>
+    {% endif %}
+</div>
+
+{# O bloco "empty" só aparece quando a lista de pedidos está vazia #}
+{% empty %}
+<div style="background: white; border: 1px dashed #ccc; border-radius: 10px; padding: 40px 20px; text-align: center; max-width: 820px;">
+    <p style="font-size: 16px; color: #666; margin-bottom: 16px;">Você ainda não fez nenhum pedido.</p>
+    <a href="{% url 'cardapio_cliente' %}" class="btn-action btn-orange" style="width: auto; display: inline-flex; padding: 10px 20px;">Ver cardápio</a>
+</div>
+{% endfor %}
+
+{# Rodapé com os botões de página (usa a variável page_obj que a view enviou) #}
+{% include 'cantina/includes/paginacao.html' %}
+{% endblock %}

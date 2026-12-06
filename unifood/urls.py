@@ -17,6 +17,7 @@ from clientes.views import (
     atualizar_carrinho,
     cadastrar_cliente,
     finalizar_pedido,
+    meus_pedidos,
     ver_carrinho,
 )
 
@@ -67,6 +68,8 @@ urlpatterns = [
     path('carrinho/adicionar/<int:produto_id>/', adicionar_ao_carrinho, name='carrinho_adicionar'),
     path('carrinho/atualizar/<int:produto_id>/', atualizar_carrinho, name='carrinho_atualizar'),
     path('carrinho/finalizar/', finalizar_pedido, name='carrinho_finalizar'),
+
+    path('meus-pedidos/', meus_pedidos, name='meus_pedidos'),
 
     path('categoria/nova/', cadastrar_categoria, name='nova_categoria'),
     path('produtos/', listar_produtos, name='produtos'),

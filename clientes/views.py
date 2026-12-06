@@ -2,9 +2,11 @@ import logging
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib.auth.views import redirect_to_login
 from django.core.mail import send_mail
+from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -20,6 +22,7 @@ from .carrinho import (
     salvar_carrinho,
 )
 from .forms import CadastroClienteForm
+from .models import Pedido
 
 logger = logging.getLogger(__name__)
 
@@ -168,4 +171,36 @@ def finalizar_pedido(request):
         f'Pedido registrado! Código de retirada: {pedido.codigo_retirada}. '
         'Status do pagamento: pendente.',
     )
-    return redirect('cardapio_cliente')
+    # Depois de pedir, o cliente cai em "Meus Pedidos" para acompanhar o pedido
+    return redirect('meus_pedidos')
+
+
+
+PEDIDOS_POR_PAGINA = 5
+
+
+@login_required
+def meus_pedidos(request):
+    """Mostra os pedidos feitos pelo cliente logado, do mais novo para o mais antigo."""
+
+    cliente = getattr(request.user, 'perfil_cliente', None)
+    if cliente is None:
+        messages.error(request, 'Apenas contas de cliente têm histórico de pedidos.')
+        return redirect('home')
+
+    pedidos = (
+        Pedido.objects
+        .filter(cliente=cliente)
+        .select_related('pagamento')
+        .prefetch_related('itens__produto')
+        .order_by('-criado_em', '-id')
+    )
+
+    paginator = Paginator(pedidos, PEDIDOS_POR_PAGINA)
+    pagina = paginator.get_page(request.GET.get('page'))
+
+  
+    return render(request, 'clientes/meus_pedidos.html', {
+        'pedidos': pagina,
+        'page_obj': pagina,
+    })
