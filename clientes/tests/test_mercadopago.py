@@ -116,6 +116,55 @@ class MercadoPagoServiceTests(TestCase):
         criar_cobranca_pix(self.pedido)
         self.assertEqual(mock_urlopen.call_count, 1)
 
+    @override_settings(MERCADOPAGO_ACCESS_TOKEN='APP_USR-test-token')
+    @patch('clientes.services.mercadopago.time.sleep')
+    @patch('clientes.services.mercadopago.consultar_cobranca')
+    @patch('clientes.services.mercadopago._requisicao_mercadopago')
+    def test_criar_cobranca_pix_aguarda_qr_assincrono_e_retenta_em_409(
+        self, mock_req, mock_consultar, _mock_sleep,
+    ):
+        mock_req.side_effect = [
+            ErroMercadoPago(
+                'Mercado Pago retornou HTTP 409.',
+                status_code=409,
+                payload={'errors': [{'code': 'order_inconsistent_state'}]},
+            ),
+            {
+                'id': 'ORD-ASYNC-1',
+                'status': 'action_required',
+                'transactions': {'payments': [{'status': 'action_required', 'payment_method': {'id': 'pix'}}]},
+            },
+        ]
+        mock_consultar.side_effect = [
+            {
+                'id': 'ORD-ASYNC-1',
+                'status': 'action_required',
+                'transactions': {'payments': [{'status': 'action_required', 'payment_method': {'id': 'pix'}}]},
+            },
+            {
+                'id': 'ORD-ASYNC-1',
+                'status': 'action_required',
+                'transactions': {
+                    'payments': [{
+                        'status': 'action_required',
+                        'payment_method': {
+                            'id': 'pix',
+                            'qr_code': '000201PIX-ASYNC',
+                            'qr_code_base64': 'ZmFrZQ==',
+                            'ticket_url': 'https://www.mercadopago.com.br/sandbox/ticket',
+                        },
+                    }]
+                },
+            },
+        ]
+
+        pag = criar_cobranca_pix(self.pedido, max_tentativas_qr=3, intervalo_qr_segundos=0)
+        self.assertEqual(mock_req.call_count, 2)
+        self.assertEqual(mock_consultar.call_count, 2)
+        self.assertEqual(pag.external_id, 'ORD-ASYNC-1')
+        self.assertEqual(pag.qr_code, '000201PIX-ASYNC')
+        self.assertEqual(pag.qr_code_base64, 'ZmFrZQ==')
+
     @override_settings(MERCADOPAGO_WEBHOOK_SECRET='segredo-super-forte')
     def test_validar_assinatura_webhook_hmac(self):
         rf = RequestFactory()
@@ -242,6 +291,34 @@ class WebhookMercadoPagoApiTests(TestCase):
         self.assertEqual(resp2.status_code, 200)
         self.assertFalse(resp2.json()['alterado'])
         self.assertEqual(mock_publicar.call_count, 1)
+
+    @override_settings(MERCADOPAGO_ACCESS_TOKEN='APP_USR-test', MERCADOPAGO_WEBHOOK_SECRET='')
+    @patch('clientes.services.mercadopago.consultar_cobranca')
+    def test_webhook_preenche_qr_code_assincrono_quando_estava_vazio(self, mock_consultar):
+        mock_consultar.return_value = {
+            'id': '777111',
+            'status': 'action_required',
+            'external_reference': str(self.pedido.id),
+            'transactions': {
+                'payments': [{
+                    'status': 'action_required',
+                    'payment_method': {
+                        'id': 'pix',
+                        'qr_code': '000201PIX-VIA-WEBHOOK',
+                        'qr_code_base64': 'ZmFrZV93ZWJob29r',
+                    },
+                }]
+            },
+        }
+        resp = self.client.post(
+            f'{self.webhook_url}?data.id=777111&type=order',
+            data=json.dumps({'type': 'order', 'data': {'id': '777111'}}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.pagamento.refresh_from_db()
+        self.assertEqual(self.pagamento.qr_code, '000201PIX-VIA-WEBHOOK')
+        self.assertEqual(self.pagamento.qr_code_base64, 'ZmFrZV93ZWJob29r')
 
     @override_settings(MERCADOPAGO_WEBHOOK_SECRET='')
     def test_webhook_ignora_topico_nao_payment_com_200(self):
