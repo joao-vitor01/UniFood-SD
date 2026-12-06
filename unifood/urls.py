@@ -6,13 +6,23 @@ from cantina.views import (
     avancar_status_pedido,
     cadastrar_categoria,
     cardapio_cliente,
+    confirmar_pagamento_balcao,
     estoque_diario,
     home,
     listar_produtos,
     pagamento,
     redirecionar_pos_login,
 )
-from clientes.views import cadastrar_cliente
+from clientes.views import (
+    adicionar_ao_carrinho,
+    atualizar_carrinho,
+    cadastrar_cliente,
+    finalizar_pedido,
+    pagamento_pedido,
+    status_pagamento_pedido,
+    ver_carrinho,
+    verificar_pagamento_pedido,
+)
 
 urlpatterns = [
     path('', home, name='home'),
@@ -57,10 +67,20 @@ urlpatterns = [
     path('cadastro/', cadastrar_cliente, name='cadastrar_cliente'),
     path('cardapio/', cardapio_cliente, name='cardapio_cliente'),
 
+    path('carrinho/', ver_carrinho, name='carrinho'),
+    path('carrinho/adicionar/<int:produto_id>/', adicionar_ao_carrinho, name='carrinho_adicionar'),
+    path('carrinho/atualizar/<int:produto_id>/', atualizar_carrinho, name='carrinho_atualizar'),
+    path('carrinho/finalizar/', finalizar_pedido, name='carrinho_finalizar'),
+
+    path('pedidos/<int:pedido_id>/pagamento/', pagamento_pedido, name='pagamento_pedido'),
+    path('pedidos/<int:pedido_id>/pagamento/status/', status_pagamento_pedido, name='status_pagamento_pedido'),
+    path('pedidos/<int:pedido_id>/pagamento/verificar/', verificar_pagamento_pedido, name='verificar_pagamento_pedido'),
+
     path('categoria/nova/', cadastrar_categoria, name='nova_categoria'),
     path('produtos/', listar_produtos, name='produtos'),
     path('estoque/', estoque_diario, name='estoque_diario'),
     path('pagamento/', pagamento, name='pagamento'),
+    path('pagamento/<int:pagamento_id>/confirmar/', confirmar_pagamento_balcao, name='confirmar_pagamento_balcao'),
 
     path('api/v1/', include('api.urls')),
 

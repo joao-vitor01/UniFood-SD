@@ -98,6 +98,12 @@ class Pagamento(models.Model):
     pedido = models.OneToOneField(Pedido, on_delete=models.CASCADE, related_name='pagamento')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pendente')
     metodo = models.CharField(max_length=50, default='PIX')
+    external_id = models.CharField(max_length=100, blank=True, default='', db_index=True)
+    qr_code = models.TextField(blank=True, default='')
+    qr_code_base64 = models.TextField(blank=True, default='')
+    ticket_url = models.URLField(max_length=500, blank=True, default='')
+    expira_em = models.DateTimeField(null=True, blank=True)
+    confirmado_em = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"Pagamento Pedido {self.pedido.codigo_retirada} - {self.status}"

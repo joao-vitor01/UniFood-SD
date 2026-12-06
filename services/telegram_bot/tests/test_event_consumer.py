@@ -37,6 +37,25 @@ class EventConsumerTests(unittest.TestCase):
         self.assertIn('PRONTO', texto)
         self.assertIn('A104', texto)
 
+    def test_consome_evento_pagamento_confirmado(self):
+        evento = {
+            'evento': 'pagamento.confirmado',
+            'pedido_id': 42,
+            'codigo_retirada': 'A104',
+            'metodo': 'PIX',
+            'total': '13.00',
+            'canais': [
+                {'canal': 'telegram', 'identificador': '123456'},
+            ],
+        }
+
+        enviados = self.consumer.processar_evento_bruto(json.dumps(evento))
+        self.assertEqual(enviados, 1)
+        chat_id, texto = self.tg.send_message.call_args[0]
+        self.assertEqual(chat_id, '123456')
+        self.assertIn('Pagamento confirmado (PIX)', texto)
+        self.assertIn('A104', texto)
+
     def test_descarta_json_malformado_e_evento_desconhecido(self):
         self.assertEqual(self.consumer.processar_evento_bruto('nao-eh-json'), 0)
         self.assertEqual(

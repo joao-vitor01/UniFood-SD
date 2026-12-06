@@ -59,6 +59,37 @@ class TelegramClient:
             payload['parse_mode'] = parse_mode
         return self.request('sendMessage', payload) is not None
 
+    def send_photo(self, chat_id, photo_bytes, caption=None, filename='pix_qrcode.png', parse_mode=None):
+        if not chat_id or not photo_bytes:
+            return False
+        if not self.token:
+            logger.warning('TELEGRAM_BOT_TOKEN não configurado; chamada "sendPhoto" ignorada.')
+            return False
+
+        url = f'{TELEGRAM_API_BASE}/bot{self.token}/sendPhoto'
+        data = {'chat_id': str(chat_id)}
+        if caption:
+            data['caption'] = caption
+        if parse_mode:
+            data['parse_mode'] = parse_mode
+
+        try:
+            response = self.session.post(
+                url,
+                data=data,
+                files={'photo': (filename, photo_bytes, 'image/png')},
+                timeout=self.timeout,
+            )
+            response.raise_for_status()
+            body = response.json()
+            if not body.get('ok'):
+                logger.error('Erro retornado pela API do Telegram (sendPhoto): %s', body)
+                return False
+            return True
+        except (requests.RequestException, ValueError) as exc:
+            logger.error('Falha na comunicação com o Telegram (sendPhoto): %s', exc)
+            return False
+
     def answer_callback_query(self, callback_query_id, text=None):
         if not callback_query_id:
             return False

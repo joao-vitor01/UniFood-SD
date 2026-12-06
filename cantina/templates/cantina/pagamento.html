@@ -101,6 +101,21 @@
         margin-bottom: 6px;
     }
 
+    .btn-confirm-pay {
+        padding: 6px 12px;
+        border: none;
+        border-radius: 6px;
+        background: #257845;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .btn-confirm-pay:hover {
+        background: #1b5c34;
+    }
+
     @media (max-width: 640px) {
         .payment-toolbar { align-items: flex-start; flex-direction: column; }
         .payment-table th, .payment-table td { padding: 13px 14px; }
@@ -117,6 +132,8 @@
     </div>
 </div>
 
+{% include 'clientes/_mensagens.html' %}
+
 <section class="payment-card" aria-label="Lista de pagamentos">
     {% if pagamento %}
     <div class="payment-table-wrap">
@@ -129,6 +146,7 @@
                     <th scope="col">Método</th>
                     <th scope="col">Status</th>
                     <th scope="col">Registrado</th>
+                    <th scope="col">Ação</th>
                 </tr>
             </thead>
             <tbody>
@@ -150,6 +168,18 @@
                         {% endif %}
                     </td>
                     <td class="payment-client">{{ item.pedido.criado_em|naturaltime }}</td>
+                    <td>
+                        {% if item.status == 'pendente' %}
+                        <form method="post" action="{% url 'confirmar_pagamento_balcao' item.id %}" style="margin: 0;">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-confirm-pay">✅ Confirmar</button>
+                        </form>
+                        {% elif item.confirmado_em %}
+                            <span class="payment-client" style="font-size: 12px;">{{ item.confirmado_em|naturaltime }}</span>
+                        {% else %}
+                            <span class="payment-client">—</span>
+                        {% endif %}
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>

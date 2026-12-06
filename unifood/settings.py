@@ -140,6 +140,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'clientes.context_processors.carrinho',
             ],
         },
     },
@@ -227,3 +228,17 @@ EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', '').strip() or (
     if EMAIL_HOST
     else 'django.core.mail.backends.console.EmailBackend'
 )
+
+# Integração de pagamento Pix (Mercado Pago — Checkout Transparente)
+MERCADOPAGO_ACCESS_TOKEN = os.environ.get('MERCADOPAGO_ACCESS_TOKEN', '').strip()
+MERCADOPAGO_WEBHOOK_SECRET = os.environ.get('MERCADOPAGO_WEBHOOK_SECRET', '').strip()
+MERCADOPAGO_PIX_EXPIRATION_MINUTES = int(
+    os.environ.get('MERCADOPAGO_PIX_EXPIRATION_MINUTES', '30') or '30'
+)
+_mp_notification_url = os.environ.get('MERCADOPAGO_NOTIFICATION_URL', '').strip()
+if _mp_notification_url:
+    MERCADOPAGO_NOTIFICATION_URL = _mp_notification_url
+elif _domain_host and _domain_host not in ('localhost', '127.0.0.1'):
+    MERCADOPAGO_NOTIFICATION_URL = f'https://{_domain_host}/api/v1/webhooks/mercadopago/'
+else:
+    MERCADOPAGO_NOTIFICATION_URL = ''

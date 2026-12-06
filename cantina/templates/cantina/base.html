@@ -153,6 +153,7 @@
             {% else %}
                 <!-- Menu para Clientes / Alunos -->
                 <a href="{% url 'cardapio_cliente' %}" class="menu-item {% block cardapio_active %}active{% endblock %}">🍽️ Cardápio</a>
+                <a href="{% url 'carrinho' %}" class="menu-item {% block carrinho_active %}{% endblock %}">🛒 Carrinho{% if carrinho_qtd %} ({{ carrinho_qtd }}){% endif %}</a>
                 <a href="#" class="menu-item {% block meus_pedidos_active %}{% endblock %}">🛍️ Meus Pedidos</a>
             {% endif %}
         </nav>

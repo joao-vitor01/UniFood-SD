@@ -2,14 +2,18 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.views.decorators.http import require_POST
 
 from .forms import CategoriaForm, ProdutoForm
 from .models import Categoria, Produto, EstoqueDiario
 from clientes.models import Pedido, Pagamento
 from clientes.services import (
     avancar_status_pedido as avancar_status_pedido_service,
+    confirmar_pagamento,
+    obter_estoque_atual,
     publicar_evento_status_pedido,
 )
+from clientes.carrinho import obter_carrinho
 
 ITENS_POR_PAGINA = 10
 
@@ -103,10 +107,19 @@ def avancar_status_pedido(request, pedido_id):
     return redirect('home')
 
 
-@login_required
+# Cardápio público: visitantes anônimos podem ver os produtos e montar o carrinho.
+# O login só é exigido ao finalizar o pedido (clientes.views.finalizar_pedido).
 def cardapio_cliente(request):
     categorias = Categoria.objects.prefetch_related('produto_set').all()
-    
+
+    # Anota cada produto com o estoque atual e a quantidade que já está no carrinho
+    carrinho = obter_carrinho(request.session)
+    for categoria in categorias:
+        for produto in categoria.produto_set.all():
+            estoque = obter_estoque_atual(produto)
+            produto.estoque_disponivel = estoque.quantidade if estoque else 0
+            produto.qtd_no_carrinho = carrinho.get(produto.pk, 0)
+
     meus_pedidos = []
     if hasattr(request.user, 'perfil_cliente'):
         meus_pedidos = Pedido.objects.filter(
@@ -150,3 +163,23 @@ def pagamento(request):
             'page_obj': page_obj,
         },
     )
+
+
+@login_required
+@require_POST
+def confirmar_pagamento_balcao(request, pagamento_id):
+    if not (request.user.is_staff or request.user.is_superuser):
+        return redirect('cardapio_cliente')
+
+    pag = get_object_or_404(Pagamento.objects.select_related('pedido'), pk=pagamento_id)
+    if confirmar_pagamento(pag):
+        messages.success(
+            request,
+            f'Pagamento do pedido {pag.pedido.codigo_retirada} confirmado!',
+        )
+    else:
+        messages.info(
+            request,
+            f'O pagamento do pedido {pag.pedido.codigo_retirada} já estava confirmado.',
+        )
+    return redirect('pagamento')
