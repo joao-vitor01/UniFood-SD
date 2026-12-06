@@ -11,11 +11,11 @@
     {% if meus_pedidos %}
     <div style="background: #fff3e0; border: 1px solid #ffe0b2; padding: 12px 18px; border-radius: 8px;">
         <span style="font-size: 13px; font-weight: 600; color: #e65100;">Seus pedidos em andamento:</span>
-        <div style="display: flex; gap: 10px; margin-top: 6px;">
+        <div style="display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap;">
             {% for pedido in meus_pedidos %}
-                <span style="background: #ff9800; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">
+                <a href="{% url 'pagamento_pedido' pedido.id %}" style="background: #ff9800; color: white; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; text-decoration: none;">
                     #{{ pedido.codigo_retirada }} ({{ pedido.get_status_display|default:pedido.status|title }})
-                </span>
+                </a>
             {% endfor %}
         </div>
     </div>

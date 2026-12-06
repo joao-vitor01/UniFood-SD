@@ -1,0 +1,77 @@
+{% extends 'cantina/base.html' %}
+{% load humanize %}
+{% block title %}UniFood - Meus Pedidos{% endblock %}
+{% block cardapio_active %}{% endblock %}
+{% block meus_pedidos_active %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <span class="page-title">Acompanhamento</span>
+    <h1>Meus pedidos</h1>
+    <p>Confira o histórico, o código de retirada e o status de pagamento dos seus pedidos.</p>
+</div>
+
+{% include 'clientes/_mensagens.html' %}
+
+{% if pedidos %}
+<div style="background: #fff; border: 1px solid #eee; border-radius: 10px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05); overflow: hidden; max-width: 960px;">
+    {% for pedido in pedidos %}
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; padding: 18px 20px; border-bottom: 1px solid #eee;">
+        <div style="flex: 1; min-width: 240px;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px;">
+                <strong style="font-size: 20px; color: #333;">{{ pedido.codigo_retirada }}</strong>
+                <span style="padding: 4px 10px; border-radius: 16px; font-size: 12px; font-weight: 700;
+                    {% if pedido.status == 'pronto' %}background: #e2f4e8; color: #257845;
+                    {% elif pedido.status == 'preparo' %}background: #fff4d6; color: #8a5b00;
+                    {% elif pedido.status == 'entregue' %}background: #f4f5f7; color: #555;
+                    {% else %}background: #fcece5; color: #d94e1e;{% endif %}">
+                    {{ pedido.get_status_display }}
+                </span>
+                {% if pedido.pagamento %}
+                <span style="padding: 4px 10px; border-radius: 16px; font-size: 12px; font-weight: 600;
+                    {% if pedido.pagamento.status == 'confirmado' %}background: #e2f4e8; color: #257845;
+                    {% elif pedido.pagamento.status == 'recusado' %}background: #fdecea; color: #c53030;
+                    {% else %}background: #fff4d6; color: #8a5b00;{% endif %}">
+                    {{ pedido.pagamento.metodo }} · {{ pedido.pagamento.get_status_display }}
+                </span>
+                {% endif %}
+            </div>
+
+            <div style="font-size: 13px; color: #555; line-height: 1.5; margin-bottom: 6px;">
+                {% for item in pedido.itens.all %}
+                    {{ item.quantidade }}x {{ item.produto.nome }}{% if not forloop.last %} · {% endif %}
+                {% empty %}
+                    <em>Sem itens registrados</em>
+                {% endfor %}
+            </div>
+
+            <div style="font-size: 12px; color: #888;">
+                Pedido #{{ pedido.id }} · {{ pedido.criado_em|naturaltime }}
+            </div>
+        </div>
+
+        <div style="text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 10px;">
+            <strong style="font-size: 18px; color: #d94e1e;">R$ {{ pedido.total|intcomma }}</strong>
+            <a href="{% url 'pagamento_pedido' pedido.id %}" class="btn-action {% if pedido.pagamento and pedido.pagamento.status == 'pendente' and pedido.pagamento.metodo == 'PIX' %}btn-orange{% else %}btn-disabled{% endif %}"
+               style="width: auto; padding: 8px 14px; font-size: 13px; cursor: pointer;">
+                {% if pedido.pagamento and pedido.pagamento.status == 'pendente' and pedido.pagamento.metodo == 'PIX' %}
+                    ⚡ Ver QR Code Pix
+                {% else %}
+                    Ver detalhes
+                {% endif %}
+            </a>
+        </div>
+    </div>
+    {% endfor %}
+
+    {% include 'cantina/includes/paginacao.html' %}
+</div>
+{% else %}
+<div style="background: #fff; border: 1px dashed #ccc; border-radius: 10px; padding: 40px 20px; text-align: center; max-width: 720px;">
+    <p style="font-size: 16px; color: #666; margin-bottom: 16px;">Você ainda não fez nenhum pedido.</p>
+    <a href="{% url 'cardapio_cliente' %}" class="btn-action btn-orange" style="width: auto; display: inline-flex; padding: 10px 20px;">
+        Explorar cardápio
+    </a>
+</div>
+{% endif %}
+{% endblock %}

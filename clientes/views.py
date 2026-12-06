@@ -1,4 +1,5 @@
 import logging
+import re
 
 from django.conf import settings
 from django.contrib import messages
@@ -6,13 +7,16 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib.auth.views import redirect_to_login
 from django.core.mail import send_mail
+from django.core.paginator import Paginator
+from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render, redirect
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from cantina.models import Produto
-from clientes.models import Pedido
+from clientes.models import Cliente, Pedido
 from clientes.services import (
     ErroMercadoPago,
     ErroPedido,
@@ -29,12 +33,13 @@ from .carrinho import (
     obter_carrinho,
     salvar_carrinho,
 )
-from .forms import CadastroClienteForm
+from .forms import CadastroClienteForm, normalizar_cpf_formatado
 
 logger = logging.getLogger(__name__)
+PEDIDOS_POR_PAGINA = 10
 
 
-def _enviar_email_boas_vindas(cliente, username):
+def _enviar_email_boas_vindas(cliente, username, login_url=''):
     assunto = '[UniFood] Bem-vindo(a) à Cantina Universitária!'
     mensagem = (
         f'Olá, {cliente.nome}!\n\n'
@@ -43,46 +48,71 @@ def _enviar_email_boas_vindas(cliente, username):
         f'Você já pode fazer login para acompanhar o cardápio e seus pedidos.\n\n'
         f'Equipe UniFood'
     )
+    html_mensagem = render_to_string(
+        'registration/welcome_email.html',
+        {
+            'nome': cliente.nome,
+            'username': username,
+            'login_url': login_url or reverse('login'),
+        },
+    )
     try:
         send_mail(
             subject=assunto,
             message=mensagem,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[cliente.email],
+            html_message=html_mensagem,
             fail_silently=True,
         )
     except Exception as exc:
         logger.warning('Falha ao enviar e-mail de boas-vindas para %s: %s', cliente.email, exc)
 
 
+def _buscar_cliente_sem_login_web(cpf_bruto):
+    """Permite vincular conta Web a um Cliente criado antes pelo Bot Telegram (user=None)."""
+    digitos = re.sub(r'[^0-9]', '', str(cpf_bruto or ''))
+    if len(digitos) != 11:
+        return None
+    formatado = normalizar_cpf_formatado(digitos)
+    return Cliente.objects.filter(cpf__in=[digitos, formatado], user__isnull=True).first()
+
+
 def cadastrar_cliente(request):
     if request.method == 'POST':
-        form = CadastroClienteForm(request.POST)
+        cliente_sem_login = _buscar_cliente_sem_login_web(request.POST.get('cpf'))
+        form = CadastroClienteForm(request.POST, instance=cliente_sem_login)
         if form.is_valid():
             username = form.cleaned_data['username']
             senha = form.cleaned_data['senha']
-            
+
             if User.objects.filter(username=username).exists():
                 messages.error(request, "Este nome de usuário já está em uso.")
                 return render(request, 'clientes/cadastro.html', {'form': form})
 
-            # Cria o User do Django
-            user = User.objects.create_user(
-                username=username,
-                email=form.cleaned_data['email'],
-                password=senha,
-                is_staff=False
-            )
+            with transaction.atomic():
+                # Cria o User do Django e vincula ao Cliente (novo ou já existente via Telegram)
+                user = User.objects.create_user(
+                    username=username,
+                    email=form.cleaned_data['email'],
+                    password=senha,
+                    is_staff=False,
+                )
+                cliente = form.save(commit=False)
+                cliente.user = user
+                cliente.save()
 
-            # Cria o registro do Cliente associado
-            cliente = form.save(commit=False)
-            cliente.user = user
-            cliente.save()
+            login_url = request.build_absolute_uri(reverse('login'))
+            _enviar_email_boas_vindas(cliente, username, login_url=login_url)
 
-            _enviar_email_boas_vindas(cliente, username)
-
-            messages.success(request, "Conta criada com sucesso! Faça login para continuar.")
-            return redirect('login')  # <-- Redireciona para o login
+            if cliente_sem_login is not None:
+                messages.success(
+                    request,
+                    "Acesso Web vinculado à sua conta UniFood existente! Faça login para continuar.",
+                )
+            else:
+                messages.success(request, "Conta criada com sucesso! Faça login para continuar.")
+            return redirect('login')
     else:
         form = CadastroClienteForm()
 
@@ -268,3 +298,29 @@ def verificar_pagamento_pedido(request, pedido_id):
         messages.warning(request, 'Não foi possível consultar o Mercado Pago no momento. Tente novamente em instantes.')
 
     return redirect('pagamento_pedido', pedido_id=pedido.id)
+
+
+@login_required
+def meus_pedidos(request):
+    cliente = getattr(request.user, 'perfil_cliente', None)
+    if cliente is None:
+        if request.user.is_staff or request.user.is_superuser:
+            return redirect('home')
+        pedidos_qs = Pedido.objects.none()
+    else:
+        pedidos_qs = (
+            Pedido.objects.filter(cliente=cliente)
+            .select_related('pagamento')
+            .prefetch_related('itens__produto')
+            .order_by('-criado_em', '-id')
+        )
+
+    page_obj = Paginator(pedidos_qs, PEDIDOS_POR_PAGINA).get_page(request.GET.get('page'))
+    return render(
+        request,
+        'clientes/meus_pedidos.html',
+        {
+            'pedidos': page_obj,
+            'page_obj': page_obj,
+        },
+    )

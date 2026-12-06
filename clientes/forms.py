@@ -1,6 +1,15 @@
+import re
+
 from django import forms
-from django.contrib.auth.models import User
 from .models import Cliente
+
+
+def normalizar_cpf_formatado(valor):
+    digitos = re.sub(r'[^0-9]', '', str(valor or ''))
+    if len(digitos) == 11:
+        return f'{digitos[:3]}.{digitos[3:6]}.{digitos[6:9]}-{digitos[9:]}'
+    return (valor or '').strip()
+
 
 class CadastroClienteForm(forms.ModelForm):
     username = forms.CharField(label="Usuário (Login)", max_length=150)
@@ -10,6 +19,9 @@ class CadastroClienteForm(forms.ModelForm):
     class Meta:
         model = Cliente
         fields = ['nome', 'cpf', 'email']
+
+    def clean_cpf(self):
+        return normalizar_cpf_formatado(self.cleaned_data.get('cpf'))
 
     def clean(self):
         cleaned_data = super().clean()
