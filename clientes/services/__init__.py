@@ -1,31 +1,53 @@
 from clientes.services.eventos import (
+    montar_evento_pagamento_confirmado,
     montar_evento_status_pedido,
     publicar_evento,
+    publicar_evento_pagamento_confirmado,
     publicar_evento_status_pedido,
+)
+from clientes.services.mercadopago import (
+    ErroMercadoPago,
+    consultar_cobranca,
+    criar_cobranca_pix,
+    mercadopago_configurado,
+    processar_notificacao_pagamento,
+    validar_assinatura_webhook,
 )
 from clientes.services.pedidos import (
     ErroPedido,
     EstoqueInsuficienteError,
     TransicaoStatusInvalidaError,
     avancar_status_pedido,
+    confirmar_pagamento,
     criar_pedido,
     gerar_codigo_retirada,
     listar_produtos_disponiveis,
     obter_estoque_atual,
     proximo_status_kanban,
+    recusar_pagamento,
 )
 
 __all__ = [
+    'ErroMercadoPago',
     'ErroPedido',
     'EstoqueInsuficienteError',
     'TransicaoStatusInvalidaError',
     'avancar_status_pedido',
+    'confirmar_pagamento',
+    'consultar_cobranca',
+    'criar_cobranca_pix',
     'criar_pedido',
     'gerar_codigo_retirada',
     'listar_produtos_disponiveis',
+    'mercadopago_configurado',
+    'montar_evento_pagamento_confirmado',
     'montar_evento_status_pedido',
     'obter_estoque_atual',
+    'processar_notificacao_pagamento',
     'proximo_status_kanban',
     'publicar_evento',
+    'publicar_evento_pagamento_confirmado',
     'publicar_evento_status_pedido',
+    'recusar_pagamento',
+    'validar_assinatura_webhook',
 ]
