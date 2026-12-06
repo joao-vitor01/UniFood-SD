@@ -1,0 +1,308 @@
+# Catálogo de tradução em inglês do UniFood (i18n PT-BR -> EN)
+msgid ""
+msgstr ""
+"Project-Id-Version: UniFood\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-06 20:00-0300\n"
+"PO-Revision-Date: 2026-12-06 20:30-0300\n"
+"Last-Translator: UniFood Team\n"
+"Language-Team: English\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Cantina Universitária"
+msgstr "University Cafeteria"
+
+msgid "Cantina Central"
+msgstr "Central Cafeteria"
+
+msgid "Campus Universitário"
+msgstr "University Campus"
+
+msgid "Fila de Pedidos"
+msgstr "Order Queue"
+
+msgid "Estoque Diário"
+msgstr "Daily Stock"
+
+msgid "Produtos/Categorias"
+msgstr "Products/Categories"
+
+msgid "Pagamentos"
+msgstr "Payments"
+
+msgid "Cardápio"
+msgstr "Menu"
+
+msgid "Carrinho"
+msgstr "Cart"
+
+msgid "Meus Pedidos"
+msgstr "My Orders"
+
+msgid "Cantina aberta"
+msgstr "Cafeteria open"
+
+msgid "Atendimento • 07h às 21h"
+msgstr "Hours • 7 AM to 9 PM"
+
+msgid "Painel da cantina"
+msgstr "Cafeteria panel"
+
+msgid "Operação"
+msgstr "Operations"
+
+msgid "Autoatendimento"
+msgstr "Self-service"
+
+msgid "Idioma"
+msgstr "Language"
+
+msgid "Administrador"
+msgstr "Administrator"
+
+msgid "Operador da cantina"
+msgstr "Cafeteria staff"
+
+msgid "Estudante / Cliente"
+msgstr "Student / Customer"
+
+msgid "Sair"
+msgstr "Sign out"
+
+msgid "Entrar"
+msgstr "Sign in"
+
+msgid "Controle da cantina"
+msgstr "Cafeteria control"
+
+msgid "Acompanhe e ajuste as quantidades disponíveis de cada produto."
+msgstr "Track and adjust the available stock for each product."
+
+msgid "Ver produtos"
+msgstr "View products"
+
+msgid "Salvar"
+msgstr "Save"
+
+msgid "Operação em tempo real"
+msgstr "Real-time operations"
+
+msgid "Fila de pedidos"
+msgstr "Order queue"
+
+msgid "Do recebimento à retirada, cada pedido no seu lugar."
+msgstr "From order received to pickup, every order in its place."
+
+msgid "Recebido"
+msgstr "Received"
+
+msgid "Iniciar preparo"
+msgstr "Start preparing"
+
+msgid "Nenhum pedido novo."
+msgstr "No new orders."
+
+msgid "Em Preparo"
+msgstr "In Preparation"
+
+msgid "Marcar pronto"
+msgstr "Mark as ready"
+
+msgid "Nenhum pedido em preparo."
+msgstr "No orders in preparation."
+
+msgid "Pronto"
+msgstr "Ready"
+
+msgid "Confirmar entrega"
+msgstr "Confirm pickup"
+
+msgid "Nenhum pedido pronto."
+msgstr "No ready orders."
+
+msgid "Entregue"
+msgstr "Delivered"
+
+msgid "Pedido entregue"
+msgstr "Order delivered"
+
+msgid "Nenhum histórico recente."
+msgstr "No recent history."
+
+msgid "Controle financeiro"
+msgstr "Financial control"
+
+msgid "Consulte o método e o status dos pagamentos dos pedidos."
+msgstr "Check payment methods and statuses for all orders."
+
+msgid "Confirmar"
+msgstr "Confirm"
+
+msgid "Produtos e Categorias"
+msgstr "Products and Categories"
+
+msgid "Gestão de cardápio"
+msgstr "Menu management"
+
+msgid "Gerencie os itens disponíveis e organize o catálogo da cantina."
+msgstr "Manage available items and organize the cafeteria catalog."
+
+msgid "+ Nova Categoria"
+msgstr "+ New Category"
+
+msgid "+ Novo Produto"
+msgstr "+ New Product"
+
+msgid "Cardápio Universitário"
+msgstr "University Menu"
+
+msgid "Cardápio do Dia"
+msgstr "Today's Menu"
+
+msgid "Faça seu pedido"
+msgstr "Place your order"
+
+msgid "Escolha seus itens e acompanhe a retirada no balcão."
+msgstr "Choose your items and track pickup at the counter."
+
+msgid "Seus pedidos em andamento:"
+msgstr "Your active orders:"
+
+msgid "+ Adicionar"
+msgstr "+ Add"
+
+msgid "Esgotado"
+msgstr "Sold out"
+
+msgid "Meu Carrinho"
+msgstr "My Cart"
+
+msgid "Seu pedido"
+msgstr "Your order"
+
+msgid "Meu carrinho"
+msgstr "My cart"
+
+msgid "Confira os itens antes de finalizar."
+msgstr "Review your items before checking out."
+
+msgid "Remover"
+msgstr "Remove"
+
+msgid "Forma de pagamento"
+msgstr "Payment method"
+
+msgid "Pix Online"
+msgstr "Online Pix"
+
+msgid "Gera QR Code e Copia-e-Cola na hora via Mercado Pago."
+msgstr "Generates an instant QR Code and Copy-and-Paste code via Mercado Pago."
+
+msgid "Pagar no Balcão"
+msgstr "Pay at Counter"
+
+msgid "Pague presencialmente (dinheiro ou cartão) ao retirar o pedido."
+msgstr "Pay in person (cash or card) when picking up your order."
+
+msgid "Continuar comprando"
+msgstr "Continue shopping"
+
+msgid "Finalizar pedido"
+msgstr "Place order"
+
+msgid "Entrar e finalizar pedido"
+msgstr "Sign in and place order"
+
+msgid "Você pode montar o carrinho sem conta. O login só é pedido na hora de finalizar."
+msgstr "You can build your cart without an account. Sign-in is only required at checkout."
+
+msgid "Seu carrinho está vazio."
+msgstr "Your cart is empty."
+
+msgid "Ver cardápio"
+msgstr "View menu"
+
+msgid "Acompanhamento"
+msgstr "Order tracking"
+
+msgid "Meus pedidos"
+msgstr "My orders"
+
+msgid "Confira o histórico, o código de retirada e o status de pagamento dos seus pedidos."
+msgstr "View your order history, pickup code, and payment status."
+
+msgid "Ver QR Code Pix"
+msgstr "View Pix QR Code"
+
+msgid "Ver detalhes"
+msgstr "View details"
+
+msgid "Você ainda não fez nenhum pedido."
+msgstr "You haven't placed any orders yet."
+
+msgid "Explorar cardápio"
+msgstr "Browse menu"
+
+msgid "Acesso ao Sistema"
+msgstr "System Access"
+
+msgid "Acesse com suas credenciais de usuário"
+msgstr "Sign in with your user credentials"
+
+msgid "Usuário ou senha incorretos. Verifique os dados digitados e tente novamente."
+msgstr "Incorrect username or password. Please check your credentials and try again."
+
+msgid "Usuário"
+msgstr "Username"
+
+msgid "Digite seu usuário"
+msgstr "Enter your username"
+
+msgid "Senha"
+msgstr "Password"
+
+msgid "Esqueci minha senha"
+msgstr "Forgot password"
+
+msgid "Digite sua senha"
+msgstr "Enter your password"
+
+msgid "Entrar no UniFood"
+msgstr "Sign in to UniFood"
+
+msgid "É estudante e ainda não tem cadastro?"
+msgstr "Student without an account yet?"
+
+msgid "Criar conta"
+msgstr "Create account"
+
+msgid "Navegação de páginas"
+msgstr "Page navigation"
+
+msgid "Mostrando"
+msgstr "Showing"
+
+msgid "de"
+msgstr "of"
+
+msgid "registros"
+msgstr "records"
+
+msgid "Primeira"
+msgstr "First"
+
+msgid "Anterior"
+msgstr "Previous"
+
+msgid "Página"
+msgstr "Page"
+
+msgid "Próxima"
+msgstr "Next"
+
+msgid "Última"
+msgstr "Last"

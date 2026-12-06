@@ -1,7 +1,7 @@
 {% extends 'cantina/base.html' %}
-{% load humanize %}
+{% load humanize i18n %}
 
-{% block title %}Estoque Diário - UniFood{% endblock %}
+{% block title %}{% trans "Estoque Diário" %} - UniFood{% endblock %}
 {% block home_active %}{% endblock %}
 {% block stock_active %}active{% endblock %}
 
@@ -131,12 +131,12 @@
 {% block content %}
 <div class="stock-toolbar">
     <div class="page-header" style="margin-bottom: 0;">
-        <span class="page-title">Controle da cantina</span>
-        <h1>Estoque Diário</h1>
-        <p class="stock-note">Acompanhe e ajuste as quantidades disponíveis de cada produto.</p>
+        <span class="page-title">{% trans "Controle da cantina" %}</span>
+        <h1>{% trans "Estoque Diário" %}</h1>
+        <p class="stock-note">{% trans "Acompanhe e ajuste as quantidades disponíveis de cada produto." %}</p>
     </div>
     <a href="{% url 'produtos' %}" class="btn-action btn-orange" style="width: auto; text-decoration: none;">
-        Ver produtos
+        {% trans "Ver produtos" %}
     </a>
 </div>
 
@@ -174,7 +174,7 @@
                         <form method="post" action="{% url 'atualizar_estoque' estoque.id %}" class="stock-edit-form">
                             {% csrf_token %}
                             <input type="number" name="quantidade" min="0" value="{{ estoque.quantidade }}" class="stock-edit-input" aria-label="Nova quantidade para {{ estoque.produto.nome }}" required>
-                            <button type="submit" class="stock-edit-btn">Salvar</button>
+                            <button type="submit" class="stock-edit-btn">{% trans "Salvar" %}</button>
                         </form>
                     </td>
                 </tr>

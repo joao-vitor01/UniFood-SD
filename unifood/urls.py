@@ -88,6 +88,7 @@ urlpatterns = [
     path('pagamento/', pagamento, name='pagamento'),
     path('pagamento/<int:pagamento_id>/confirmar/', confirmar_pagamento_balcao, name='confirmar_pagamento_balcao'),
 
+    path('i18n/', include('django.conf.urls.i18n')),
     path('api/v1/', include('api.urls')),
 
     path('admin/', admin.site.urls),

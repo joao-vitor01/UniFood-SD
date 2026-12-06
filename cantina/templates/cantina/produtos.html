@@ -1,7 +1,7 @@
 {% extends 'cantina/base.html' %}
-{% load humanize %}
+{% load humanize i18n %}
 
-{% block title %}Produtos e Categorias - UniFood{% endblock %}
+{% block title %}{% trans "Produtos e Categorias" %} - UniFood{% endblock %}
 {% block home_active %}{% endblock %}
 {% block products_active %}active{% endblock %}
 
@@ -105,13 +105,13 @@
 {% block content %}
 <div class="products-toolbar">
     <div class="page-header" style="margin-bottom: 0;">
-        <span class="page-title">Gestão de cardápio</span>
-        <h1>Produtos e Categorias</h1>
-        <p>Gerencie os itens disponíveis e organize o catálogo da cantina.</p>
+        <span class="page-title">{% trans "Gestão de cardápio" %}</span>
+        <h1>{% trans "Produtos e Categorias" %}</h1>
+        <p>{% trans "Gerencie os itens disponíveis e organize o catálogo da cantina." %}</p>
     </div>
     <div class="toolbar-actions">
-        <a href="{% url 'nova_categoria' %}" class="btn-action btn-orange" style="width: auto;">+ Nova Categoria</a>
-        <a href="{% url 'novo_produto' %}" class="btn-action btn-dark" style="width: auto;">+ Novo Produto</a>
+        <a href="{% url 'nova_categoria' %}" class="btn-action btn-orange" style="width: auto;">{% trans "+ Nova Categoria" %}</a>
+        <a href="{% url 'novo_produto' %}" class="btn-action btn-dark" style="width: auto;">{% trans "+ Novo Produto" %}</a>
     </div>
 </div>
 
