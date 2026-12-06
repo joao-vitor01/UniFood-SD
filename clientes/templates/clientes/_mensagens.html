@@ -1,0 +1,13 @@
+{% if messages %}
+<ul style="list-style: none; margin: 0 0 18px 0; padding: 0; display: flex; flex-direction: column; gap: 8px;">
+    {% for message in messages %}
+    <li style="padding: 10px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; border: 1px solid;
+        {% if message.level_tag == 'success' %}background: #e2f4e8; color: #257845; border-color: #b7e1c6;
+        {% elif message.level_tag == 'error' %}background: #fdecea; color: #c53030; border-color: #f5c2c0;
+        {% elif message.level_tag == 'warning' %}background: #fff3e0; color: #e65100; border-color: #ffe0b2;
+        {% else %}background: #eef4ff; color: #2b5fb3; border-color: #c9dcfa;{% endif %}">
+        {{ message }}
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}

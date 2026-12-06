@@ -3,9 +3,22 @@ import logging
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.models import User
+from django.contrib.auth.views import redirect_to_login
 from django.core.mail import send_mail
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 
+from cantina.models import Produto
+from clientes.services import ErroPedido, criar_pedido
+
+from .carrinho import (
+    detalhar_carrinho,
+    estoque_disponivel,
+    limpar_carrinho,
+    obter_carrinho,
+    salvar_carrinho,
+)
 from .forms import CadastroClienteForm
 
 logger = logging.getLogger(__name__)
@@ -64,3 +77,95 @@ def cadastrar_cliente(request):
         form = CadastroClienteForm()
 
     return render(request, 'clientes/cadastro.html', {'form': form})
+
+
+# ---------------------------------------------------------------------------
+# Carrinho e fechamento do pedido
+# O carrinho fica na sessão, então qualquer visitante pode montar o seu.
+# O login só é exigido em `finalizar_pedido`.
+# ---------------------------------------------------------------------------
+
+def ver_carrinho(request):
+    itens, total = detalhar_carrinho(obter_carrinho(request.session))
+    return render(request, 'clientes/carrinho.html', {
+        'itens': itens,
+        'total': total,
+        'tem_problema_estoque': any(item['sem_estoque'] for item in itens),
+    })
+
+
+@require_POST
+def adicionar_ao_carrinho(request, produto_id):
+    produto = get_object_or_404(Produto, pk=produto_id)
+    carrinho = obter_carrinho(request.session)
+    disponivel = estoque_disponivel(produto)
+    nova_quantidade = carrinho.get(produto.pk, 0) + 1
+
+    if disponivel <= 0:
+        messages.warning(request, f'"{produto.nome}" está esgotado.')
+    elif nova_quantidade > disponivel:
+        messages.warning(
+            request,
+            f'Você já colocou no carrinho todas as unidades disponíveis de "{produto.nome}" ({disponivel}).',
+        )
+    else:
+        carrinho[produto.pk] = nova_quantidade
+        salvar_carrinho(request.session, carrinho)
+        messages.success(request, f'"{produto.nome}" adicionado ao carrinho.')
+
+    return redirect('cardapio_cliente')
+
+
+@require_POST
+def atualizar_carrinho(request, produto_id):
+    """Ações aceitas no campo `acao`: mais, menos ou remover."""
+    carrinho = obter_carrinho(request.session)
+    if produto_id not in carrinho:
+        return redirect('carrinho')
+
+    acao = request.POST.get('acao')
+    produto = get_object_or_404(Produto, pk=produto_id)
+
+    if acao == 'mais':
+        if carrinho[produto_id] + 1 > estoque_disponivel(produto):
+            messages.warning(request, f'Não há mais unidades de "{produto.nome}" em estoque.')
+        else:
+            carrinho[produto_id] += 1
+    elif acao == 'menos':
+        carrinho[produto_id] -= 1  # chegando a zero, o item sai do carrinho
+    elif acao == 'remover':
+        carrinho.pop(produto_id)
+
+    salvar_carrinho(request.session, carrinho)
+    return redirect('carrinho')
+
+
+@require_POST
+def finalizar_pedido(request):
+    if not request.user.is_authenticated:
+        messages.info(request, 'Entre na sua conta para finalizar o pedido. Seu carrinho foi guardado.')
+        return redirect_to_login(reverse('carrinho'))
+
+    cliente = getattr(request.user, 'perfil_cliente', None)
+    if cliente is None:
+        messages.error(request, 'Apenas contas de cliente podem fazer pedidos.')
+        return redirect('carrinho')
+
+    carrinho = obter_carrinho(request.session)
+    if not carrinho:
+        messages.warning(request, 'Seu carrinho está vazio.')
+        return redirect('cardapio_cliente')
+
+    try:
+        pedido = criar_pedido(cliente, list(carrinho.items()))
+    except ErroPedido as exc:  # inclui EstoqueInsuficienteError
+        messages.error(request, str(exc))
+        return redirect('carrinho')
+
+    limpar_carrinho(request.session)
+    messages.success(
+        request,
+        f'Pedido registrado! Código de retirada: {pedido.codigo_retirada}. '
+        'Status do pagamento: pendente.',
+    )
+    return redirect('cardapio_cliente')
