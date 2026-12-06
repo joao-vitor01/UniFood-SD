@@ -4,7 +4,7 @@ import time
 
 import redis
 
-from handlers import formatar_mensagem_status
+from handlers import formatar_mensagem_pagamento_confirmado, formatar_mensagem_status
 
 logger = logging.getLogger(__name__)
 
@@ -28,10 +28,16 @@ class EventConsumer:
             logger.error('Evento malformado descartado da fila Redis: %r', raw_payload)
             return 0
 
-        if not isinstance(evento, dict) or evento.get('evento') != 'pedido.status_alterado':
+        if not isinstance(evento, dict):
             return 0
 
-        texto = formatar_mensagem_status(evento)
+        tipo_evento = evento.get('evento')
+        if tipo_evento == 'pedido.status_alterado':
+            texto = formatar_mensagem_status(evento)
+        elif tipo_evento == 'pagamento.confirmado':
+            texto = formatar_mensagem_pagamento_confirmado(evento)
+        else:
+            return 0
         enviados = 0
         for destino in evento.get('canais') or []:
             if destino.get('canal') == self.canal and destino.get('identificador'):
