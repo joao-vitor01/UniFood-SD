@@ -6,6 +6,7 @@ from cantina.views import (
     avancar_status_pedido,
     cadastrar_categoria,
     cardapio_cliente,
+    confirmar_pagamento_balcao,
     estoque_diario,
     home,
     listar_produtos,
@@ -17,7 +18,10 @@ from clientes.views import (
     atualizar_carrinho,
     cadastrar_cliente,
     finalizar_pedido,
+    pagamento_pedido,
+    status_pagamento_pedido,
     ver_carrinho,
+    verificar_pagamento_pedido,
 )
 
 urlpatterns = [
@@ -68,10 +72,15 @@ urlpatterns = [
     path('carrinho/atualizar/<int:produto_id>/', atualizar_carrinho, name='carrinho_atualizar'),
     path('carrinho/finalizar/', finalizar_pedido, name='carrinho_finalizar'),
 
+    path('pedidos/<int:pedido_id>/pagamento/', pagamento_pedido, name='pagamento_pedido'),
+    path('pedidos/<int:pedido_id>/pagamento/status/', status_pagamento_pedido, name='status_pagamento_pedido'),
+    path('pedidos/<int:pedido_id>/pagamento/verificar/', verificar_pagamento_pedido, name='verificar_pagamento_pedido'),
+
     path('categoria/nova/', cadastrar_categoria, name='nova_categoria'),
     path('produtos/', listar_produtos, name='produtos'),
     path('estoque/', estoque_diario, name='estoque_diario'),
     path('pagamento/', pagamento, name='pagamento'),
+    path('pagamento/<int:pagamento_id>/confirmar/', confirmar_pagamento_balcao, name='confirmar_pagamento_balcao'),
 
     path('api/v1/', include('api.urls')),
 
