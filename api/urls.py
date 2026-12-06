@@ -8,6 +8,7 @@ from api.views import (
     health,
     listar_pedidos_cliente,
     vincular_canal,
+    webhook_mercadopago,
 )
 
 urlpatterns = [
@@ -18,4 +19,5 @@ urlpatterns = [
     path('clientes/', criar_cliente, name='api_criar_cliente'),
     path('clientes/<int:cliente_id>/pedidos/', listar_pedidos_cliente, name='api_listar_pedidos_cliente'),
     path('pedidos/', criar_pedido_api, name='api_criar_pedido'),
+    path('webhooks/mercadopago/', webhook_mercadopago, name='api_webhook_mercadopago'),
 ]
