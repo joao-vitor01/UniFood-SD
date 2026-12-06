@@ -22,6 +22,8 @@
     {% endif %}
 </div>
 
+{% include 'clientes/_mensagens.html' %}
+
 <!-- Listagem por Categorias -->
 <div style="display: flex; flex-direction: column; gap: 32px; margin-top: 24px;">
     {% for categoria in categorias %}
@@ -41,9 +43,19 @@
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; border-top: 1px dashed #eee; padding-top: 10px;">
                     <span style="font-size: 17px; font-weight: 700; color: #d94e1e;">R$ {{ produto.preco|floatformat:2 }}</span>
-                    <button class="btn-action btn-orange" style="padding: 6px 12px; font-size: 13px; cursor: pointer;">
-                        + Adicionar
-                    </button>
+                    {% if produto.estoque_disponivel > 0 %}
+                    <form method="post" action="{% url 'carrinho_adicionar' produto.id %}" style="margin: 0; display: flex; align-items: center; gap: 8px;">
+                        {% csrf_token %}
+                        {% if produto.qtd_no_carrinho %}
+                        <span style="font-size: 12px; color: #257845; font-weight: 600;">🛒 {{ produto.qtd_no_carrinho }}</span>
+                        {% endif %}
+                        <button type="submit" class="btn-action btn-orange" style="width: auto; padding: 6px 12px; font-size: 13px; cursor: pointer;">
+                            + Adicionar
+                        </button>
+                    </form>
+                    {% else %}
+                    <span class="btn-action btn-disabled" style="width: auto; padding: 6px 12px; font-size: 13px;">Esgotado</span>
+                    {% endif %}
                 </div>
             </div>
             {% empty %}

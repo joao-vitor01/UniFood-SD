@@ -12,7 +12,13 @@ from cantina.views import (
     pagamento,
     redirecionar_pos_login,
 )
-from clientes.views import cadastrar_cliente
+from clientes.views import (
+    adicionar_ao_carrinho,
+    atualizar_carrinho,
+    cadastrar_cliente,
+    finalizar_pedido,
+    ver_carrinho,
+)
 
 urlpatterns = [
     path('', home, name='home'),
@@ -56,6 +62,11 @@ urlpatterns = [
 
     path('cadastro/', cadastrar_cliente, name='cadastrar_cliente'),
     path('cardapio/', cardapio_cliente, name='cardapio_cliente'),
+
+    path('carrinho/', ver_carrinho, name='carrinho'),
+    path('carrinho/adicionar/<int:produto_id>/', adicionar_ao_carrinho, name='carrinho_adicionar'),
+    path('carrinho/atualizar/<int:produto_id>/', atualizar_carrinho, name='carrinho_atualizar'),
+    path('carrinho/finalizar/', finalizar_pedido, name='carrinho_finalizar'),
 
     path('categoria/nova/', cadastrar_categoria, name='nova_categoria'),
     path('produtos/', listar_produtos, name='produtos'),

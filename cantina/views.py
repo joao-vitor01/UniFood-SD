@@ -8,8 +8,10 @@ from .models import Categoria, Produto, EstoqueDiario
 from clientes.models import Pedido, Pagamento
 from clientes.services import (
     avancar_status_pedido as avancar_status_pedido_service,
+    obter_estoque_atual,
     publicar_evento_status_pedido,
 )
+from clientes.carrinho import obter_carrinho
 
 ITENS_POR_PAGINA = 10
 
@@ -103,10 +105,19 @@ def avancar_status_pedido(request, pedido_id):
     return redirect('home')
 
 
-@login_required
+# Cardápio público: visitantes anônimos podem ver os produtos e montar o carrinho.
+# O login só é exigido ao finalizar o pedido (clientes.views.finalizar_pedido).
 def cardapio_cliente(request):
     categorias = Categoria.objects.prefetch_related('produto_set').all()
-    
+
+    # Anota cada produto com o estoque atual e a quantidade que já está no carrinho
+    carrinho = obter_carrinho(request.session)
+    for categoria in categorias:
+        for produto in categoria.produto_set.all():
+            estoque = obter_estoque_atual(produto)
+            produto.estoque_disponivel = estoque.quantidade if estoque else 0
+            produto.qtd_no_carrinho = carrinho.get(produto.pk, 0)
+
     meus_pedidos = []
     if hasattr(request.user, 'perfil_cliente'):
         meus_pedidos = Pedido.objects.filter(
