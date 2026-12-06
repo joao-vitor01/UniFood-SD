@@ -1,4 +1,7 @@
+import base64
+import binascii
 from decimal import Decimal
+import html
 import re
 import unicodedata
 
@@ -83,6 +86,19 @@ def formatar_mensagem_status(dados):
     if status == 'entregue':
         return f'✅ Pedido #{pedido_id} ({codigo}) retirado. Bom apetite! 🍔'
     return f'ℹ️ Pedido #{pedido_id} ({codigo}) atualizado para: {status_label}'
+
+
+def formatar_mensagem_pagamento_confirmado(dados):
+    pedido_id = dados.get('pedido_id') or dados.get('id')
+    codigo = dados.get('codigo_retirada', '')
+    metodo = dados.get('metodo', 'PIX')
+    total = dados.get('total', '0.00')
+    return (
+        f'✅ Pagamento confirmado ({metodo})!\n\n'
+        f'🧾 Pedido #{pedido_id} • Código de retirada: {codigo}\n'
+        f'💰 Total: {formatar_moeda(total)}\n\n'
+        f'Seu pedido já está confirmado na fila da cantina!'
+    )
 
 
 class BotHandlers:
@@ -322,17 +338,19 @@ class BotHandlers:
             linhas.append(f"• {qtd}x {prod['nome']} — {formatar_moeda(subtotal)}")
 
         linhas.append(f'\n💰 Total: {formatar_moeda(total)}')
+        linhas.append('\nEscolha como deseja pagar:')
         self.tg.send_message(
             chat_id,
             '\n'.join(linhas),
             reply_markup={'inline_keyboard': [
-                [{'text': '✅ Confirmar pedido', 'callback_data': 'confirmar'}],
+                [{'text': '⚡ Pagar com Pix', 'callback_data': 'confirmar:pix'}],
+                [{'text': '🏪 Pagar no Balcão', 'callback_data': 'confirmar:balcao'}],
                 [{'text': '🍴 Adicionar mais itens', 'callback_data': 'cardapio'}],
                 [{'text': '🗑️ Esvaziar carrinho', 'callback_data': 'limpar'}],
             ]},
         )
 
-    def _confirmar_pedido(self, chat_id, cliente):
+    def _confirmar_pedido(self, chat_id, cliente, metodo_pagamento='PIX'):
         sessao = self._sessao(chat_id)
         carrinho = dict(sessao['carrinho'])
         if not carrinho:
@@ -340,7 +358,11 @@ class BotHandlers:
             return
 
         try:
-            pedido = self.api.criar_pedido(cliente['id'], carrinho, metodo_pagamento='PIX')
+            pedido = self.api.criar_pedido(
+                cliente['id'],
+                carrinho,
+                metodo_pagamento=metodo_pagamento,
+            )
         except UnifoodApiError as exc:
             if exc.codigo == 'estoque_insuficiente':
                 self.tg.send_message(
@@ -361,9 +383,44 @@ class BotHandlers:
             return
 
         sessao['carrinho'].clear()
+        pagamento = pedido.get('pagamento') or {}
+        qr_code = (pagamento.get('qr_code') or '').strip()
+        qr_code_base64 = (pagamento.get('qr_code_base64') or '').strip()
+
+        if qr_code:
+            self.tg.send_message(chat_id, formatar_mensagem_status(pedido))
+            if qr_code_base64:
+                try:
+                    foto = base64.b64decode(qr_code_base64)
+                    self.tg.send_photo(
+                        chat_id,
+                        foto,
+                        caption=(
+                            f"📲 QR Code Pix • Pedido {pedido.get('codigo_retirada', '')} "
+                            f"({formatar_moeda(pedido.get('total', '0.00'))})"
+                        ),
+                    )
+                except (binascii.Error, ValueError):
+                    pass
+
+            codigo_escapado = html.escape(qr_code)
+            self.tg.send_message(
+                chat_id,
+                '⚡ <b>Pix Copia e Cola</b> (toque no código abaixo para copiar):\n\n'
+                f'<code>{codigo_escapado}</code>\n\n'
+                'Assim que o pagamento compensar, avisaremos automaticamente por aqui!',
+                parse_mode='HTML',
+                reply_markup=self._teclado_menu(sessao),
+            )
+            return
+
+        mensagem_confirmacao = formatar_mensagem_status(pedido)
+        if metodo_pagamento == 'Balcão':
+            mensagem_confirmacao += '\n\n🏪 Forma de pagamento: no balcão ao retirar o pedido.'
+
         self.tg.send_message(
             chat_id,
-            formatar_mensagem_status(pedido),
+            mensagem_confirmacao,
             reply_markup=self._teclado_menu(sessao),
         )
 
@@ -649,7 +706,7 @@ class BotHandlers:
             )
             return
 
-        if dados == 'confirmar':
+        if dados in ('confirmar', 'confirmar:pix', 'confirmar:balcao'):
             if not sessao['carrinho']:
                 self._enviar_carrinho(chat_id)
                 return
@@ -657,7 +714,8 @@ class BotHandlers:
             if not cliente:
                 self._solicitar_identificacao(chat_id, 'confirmar')
                 return
-            self._confirmar_pedido(chat_id, cliente)
+            metodo = 'Balcão' if dados == 'confirmar:balcao' else 'PIX'
+            self._confirmar_pedido(chat_id, cliente, metodo_pagamento=metodo)
             return
 
         if dados == 'pedidos':

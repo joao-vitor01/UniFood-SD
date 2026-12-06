@@ -53,22 +53,41 @@
     </div>
 </div>
 
-<p style="font-size: 13px; color: #777; margin: 12px 0 18px 0; max-width: 820px;">
-    Retirada no balcão com o código do pedido. Pagamento via PIX (fica pendente até a confirmação).
-</p>
+<form method="post" action="{% url 'carrinho_finalizar' %}" style="margin-top: 18px; max-width: 820px;">
+    {% csrf_token %}
 
-<div style="display: flex; gap: 12px; flex-wrap: wrap; max-width: 820px;">
-    <a href="{% url 'cardapio_cliente' %}" class="btn-action btn-disabled" style="width: auto; padding: 12px 20px; cursor: pointer;">← Continuar comprando</a>
+    <div style="background: white; border: 1px solid #e0e0e0; border-radius: 10px; padding: 16px 18px; margin-bottom: 16px;">
+        <div style="font-size: 14px; font-weight: 700; color: #333; margin-bottom: 12px;">
+            Forma de pagamento
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;">
+            <label style="display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid #ddd; border-radius: 8px; cursor: pointer; background: #fffaf7;">
+                <input type="radio" name="metodo_pagamento" value="PIX" checked style="margin-top: 3px; accent-color: #d94e1e;">
+                <span>
+                    <strong style="display: block; font-size: 14px; color: #333;">⚡ Pix Online</strong>
+                    <span style="font-size: 12px; color: #777;">Gera QR Code e Copia-e-Cola na hora via Mercado Pago.</span>
+                </span>
+            </label>
+            <label style="display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid #ddd; border-radius: 8px; cursor: pointer; background: #fff;">
+                <input type="radio" name="metodo_pagamento" value="Balcão" style="margin-top: 3px; accent-color: #d94e1e;">
+                <span>
+                    <strong style="display: block; font-size: 14px; color: #333;">🏪 Pagar no Balcão</strong>
+                    <span style="font-size: 12px; color: #777;">Pague presencialmente (dinheiro ou cartão) ao retirar o pedido.</span>
+                </span>
+            </label>
+        </div>
+    </div>
 
-    <form method="post" action="{% url 'carrinho_finalizar' %}" style="margin: 0;">
-        {% csrf_token %}
+    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+        <a href="{% url 'cardapio_cliente' %}" class="btn-action btn-disabled" style="width: auto; padding: 12px 20px; cursor: pointer;">← Continuar comprando</a>
+
         <button type="submit" class="btn-action btn-green"
                 style="width: auto; padding: 12px 24px;{% if tem_problema_estoque %} opacity: .5; cursor: not-allowed;{% endif %}"
                 {% if tem_problema_estoque %}disabled{% endif %}>
             {% if user.is_authenticated %}Finalizar pedido{% else %}Entrar e finalizar pedido{% endif %}
         </button>
-    </form>
-</div>
+    </div>
+</form>
 {% if not user.is_authenticated %}
 <p style="font-size: 13px; color: #777; margin-top: 12px;">
     Você pode montar o carrinho sem conta. O login só é pedido na hora de finalizar.

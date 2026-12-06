@@ -1,0 +1,168 @@
+{% extends 'cantina/base.html' %}
+{% load humanize %}
+{% block title %}UniFood - Pagamento do Pedido {{ pedido.codigo_retirada }}{% endblock %}
+{% block cardapio_active %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <span class="page-title">Pagamento do pedido</span>
+    <h1>Pedido {{ pedido.codigo_retirada }}</h1>
+    <p>Acompanhe o pagamento e apresente o código de retirada no balcão.</p>
+</div>
+
+{% include 'clientes/_mensagens.html' %}
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; max-width: 920px;">
+    <!-- Painel principal do pagamento -->
+    <div style="background: #fff; border: 1px solid #e0e0e0; border-radius: 12px; padding: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+            <div>
+                <span style="font-size: 12px; text-transform: uppercase; color: #777; font-weight: 600;">Código de retirada</span>
+                <div style="font-size: 32px; font-weight: 800; color: #333; line-height: 1.1;">{{ pedido.codigo_retirada }}</div>
+            </div>
+            <div style="text-align: right;">
+                <span style="font-size: 12px; text-transform: uppercase; color: #777; font-weight: 600;">Total</span>
+                <div style="font-size: 24px; font-weight: 800; color: #d94e1e;">R$ {{ pedido.total|intcomma }}</div>
+            </div>
+        </div>
+
+        {% if pagamento.status == 'confirmado' %}
+        <div style="background: #e2f4e8; color: #257845; border: 1px solid #b7e1c6; border-radius: 10px; padding: 18px; text-align: center; margin-bottom: 16px;">
+            <div style="font-size: 28px; margin-bottom: 6px;">✅</div>
+            <strong style="font-size: 16px; display: block;">Pagamento confirmado!</strong>
+            <span style="font-size: 13px;">Seu pedido já está confirmado na fila da cantina.</span>
+        </div>
+        {% elif pagamento.status == 'recusado' %}
+        <div style="background: #fdecea; color: #c53030; border: 1px solid #f5c2c0; border-radius: 10px; padding: 18px; text-align: center; margin-bottom: 16px;">
+            <strong style="font-size: 16px; display: block;">Pagamento cancelado ou recusado</strong>
+            <span style="font-size: 13px;">Você pode efetuar o pagamento diretamente no balcão da cantina.</span>
+        </div>
+        {% else %}
+            {% if pagamento.qr_code %}
+            <div style="text-align: center; margin-bottom: 18px;">
+                <span style="display: inline-block; background: #fff4d6; color: #8a5b00; font-weight: 700; font-size: 12px; padding: 5px 12px; border-radius: 16px; margin-bottom: 14px;">
+                    ⏳ Aguardando pagamento Pix
+                </span>
+
+                {% if pagamento.qr_code_base64 %}
+                <div style="margin: 10px auto 16px;">
+                    <img src="data:image/png;base64,{{ pagamento.qr_code_base64 }}"
+                         alt="QR Code Pix do pedido {{ pedido.codigo_retirada }}"
+                         style="width: 220px; height: 220px; border: 1px solid #eee; border-radius: 10px; padding: 8px; background: #fff;">
+                </div>
+                {% endif %}
+
+                {% if pagamento.expira_em %}
+                <p style="font-size: 12px; color: #777; margin-bottom: 14px;">
+                    Válido até {{ pagamento.expira_em|date:'d/m/Y H:i' }}
+                </p>
+                {% endif %}
+            </div>
+
+            <div style="margin-bottom: 16px;">
+                <label for="pix-copia-cola" style="display: block; font-size: 12px; font-weight: 700; color: #555; margin-bottom: 6px;">
+                    Pix Copia-e-Cola
+                </label>
+                <textarea id="pix-copia-cola" readonly rows="3"
+                          style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 12px; font-family: monospace; color: #333; background: #fafafa; resize: none;">{{ pagamento.qr_code }}</textarea>
+                <button type="button" id="btn-copiar-pix" class="btn-action btn-orange" style="margin-top: 8px;">
+                    📋 Copiar código Pix
+                </button>
+                <div id="copiar-feedback" style="font-size: 12px; color: #257845; font-weight: 600; margin-top: 6px; display: none;">
+                    Código Pix copiado! Abra o app do seu banco e cole em Pix Copia e Cola.
+                </div>
+            </div>
+
+            {% if pagamento.ticket_url %}
+            <p style="font-size: 12px; text-align: center; margin-bottom: 14px;">
+                <a href="{{ pagamento.ticket_url }}" target="_blank" rel="noopener noreferrer" style="color: #d94e1e; font-weight: 600;">
+                    Abrir comprovante / link do Mercado Pago ↗
+                </a>
+            </p>
+            {% endif %}
+            {% else %}
+            <div style="background: #fff4d6; color: #8a5b00; border: 1px solid #f5dfa0; border-radius: 10px; padding: 16px; margin-bottom: 16px; font-size: 14px;">
+                <strong>⏳ Pagamento {{ pagamento.get_status_display }} ({{ pagamento.metodo }})</strong><br>
+                {% if mp_ativo and pagamento.metodo == 'PIX' %}
+                    O QR Code Pix ainda não foi gerado. Clique abaixo para tentar gerar novamente ou pague no balcão.
+                {% else %}
+                    Apresente o código <strong>{{ pedido.codigo_retirada }}</strong> no balcão para concluir o pagamento.
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {% if mp_ativo and pagamento.metodo == 'PIX' %}
+            <form method="post" action="{% url 'verificar_pagamento_pedido' pedido.id %}" style="margin-top: 8px;">
+                {% csrf_token %}
+                <button type="submit" class="btn-action btn-green">
+                    🔄 {% if pagamento.external_id %}Já paguei — verificar agora{% else %}Gerar QR Code Pix{% endif %}
+                </button>
+            </form>
+            {% endif %}
+        {% endif %}
+    </div>
+
+    <!-- Resumo dos itens -->
+    <div style="background: #fff; border: 1px solid #e0e0e0; border-radius: 12px; padding: 24px; align-self: start;">
+        <h2 style="font-size: 16px; margin-bottom: 14px;">Resumo do pedido</h2>
+        <div style="font-size: 13px; color: #555; margin-bottom: 14px;">
+            <div><strong>Status do pedido:</strong> {{ pedido.get_status_display }}</div>
+            <div><strong>Forma de pagamento:</strong> {{ pagamento.metodo }}</div>
+            <div><strong>Status do pagamento:</strong> {{ pagamento.get_status_display }}</div>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid #eee; margin: 14px 0;">
+
+        <ul style="list-style: none; padding: 0; margin: 0 0 18px 0;">
+            {% for item in pedido.itens.all %}
+            <li style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #eee; font-size: 14px;">
+                <span>{{ item.quantidade }}x {{ item.produto.nome }}</span>
+                <strong>R$ {{ item.subtotal|intcomma }}</strong>
+            </li>
+            {% endfor %}
+        </ul>
+
+        <a href="{% url 'cardapio_cliente' %}" class="btn-action btn-disabled" style="cursor: pointer;">
+            ← Voltar ao cardápio
+        </a>
+    </div>
+</div>
+
+<script>
+(function () {
+    const btnCopiar = document.getElementById('btn-copiar-pix');
+    const campoPix = document.getElementById('pix-copia-cola');
+    const feedback = document.getElementById('copiar-feedback');
+    if (btnCopiar && campoPix) {
+        btnCopiar.addEventListener('click', function () {
+            campoPix.select();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(campoPix.value).catch(function () {
+                    document.execCommand('copy');
+                });
+            } else {
+                document.execCommand('copy');
+            }
+            if (feedback) {
+                feedback.style.display = 'block';
+            }
+        });
+    }
+
+    {% if pagamento.status == 'pendente' and pagamento.external_id %}
+    const statusUrl = "{% url 'status_pagamento_pedido' pedido.id %}";
+    const intervalo = setInterval(function () {
+        fetch(statusUrl, { credentials: 'same-origin' })
+            .then(function (resp) { return resp.ok ? resp.json() : null; })
+            .then(function (data) {
+                if (data && data.status !== 'pendente') {
+                    clearInterval(intervalo);
+                    window.location.reload();
+                }
+            })
+            .catch(function () {});
+    }, 5000);
+    {% endif %}
+})();
+</script>
+{% endblock %}

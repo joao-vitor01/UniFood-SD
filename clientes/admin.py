@@ -49,6 +49,8 @@ class ItemPedidoInline(admin.TabularInline):
 class PagamentoInline(admin.StackedInline):
     model = Pagamento
     extra = 0
+    fields = ('metodo', 'status', 'external_id', 'expira_em', 'confirmado_em')
+    readonly_fields = ('external_id', 'expira_em', 'confirmado_em')
 
 
 @admin.register(Pedido)
@@ -86,11 +88,15 @@ class PedidoAdmin(admin.ModelAdmin):
 
 @admin.register(Pagamento)
 class PagamentoAdmin(admin.ModelAdmin):
-    list_display = ('pedido', 'metodo', 'status')
+    list_display = ('pedido', 'metodo', 'status', 'external_id', 'confirmado_em')
     list_filter = ('status', 'metodo')
-    search_fields = ('pedido__codigo_retirada', 'pedido__cliente__nome')
+    search_fields = ('pedido__codigo_retirada', 'pedido__cliente__nome', 'external_id')
+    readonly_fields = ('external_id', 'ticket_url', 'expira_em', 'confirmado_em')
     fieldsets = (
         ('Dados do Pagamento', {
             'fields': ('pedido', 'metodo', 'status'),
+        }),
+        ('Integração Pix / Auditoria', {
+            'fields': ('external_id', 'ticket_url', 'expira_em', 'confirmado_em'),
         }),
     )

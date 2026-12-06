@@ -36,9 +36,9 @@
             </div>
             <div class="badge-pix">
                 {% if pedido.pagamento.status == 'confirmado' %}
-                    ✅ Pix Confirmado
+                    ✅ {{ pedido.pagamento.metodo|default:"PIX" }} Confirmado
                 {% else %}
-                    ⏳ Pagamento {{ pedido.pagamento.status|default:"Pendente"|title }}
+                    ⏳ {{ pedido.pagamento.metodo|default:"PIX" }} · {{ pedido.pagamento.get_status_display|default:"Pendente" }}
                 {% endif %}
             </div>
             <div class="card-footer">
@@ -78,9 +78,9 @@
             </div>
             <div class="badge-pix">
                 {% if pedido.pagamento.status == 'confirmado' %}
-                    ✅ Pix Confirmado
+                    ✅ {{ pedido.pagamento.metodo|default:"PIX" }} Confirmado
                 {% else %}
-                    ⏳ Pagamento {{ pedido.pagamento.status|default:"Pendente"|title }}
+                    ⏳ {{ pedido.pagamento.metodo|default:"PIX" }} · {{ pedido.pagamento.get_status_display|default:"Pendente" }}
                 {% endif %}
             </div>
             <div class="card-footer">
@@ -120,9 +120,9 @@
             </div>
             <div class="badge-pix">
                 {% if pedido.pagamento.status == 'confirmado' %}
-                    ✅ Pix Confirmado
+                    ✅ {{ pedido.pagamento.metodo|default:"PIX" }} Confirmado
                 {% else %}
-                    ⏳ Pagamento {{ pedido.pagamento.status|default:"Pendente"|title }}
+                    ⏳ {{ pedido.pagamento.metodo|default:"PIX" }} · {{ pedido.pagamento.get_status_display|default:"Pendente" }}
                 {% endif %}
             </div>
             <div class="card-footer">
@@ -162,9 +162,9 @@
             </div>
             <div class="badge-pix">
                 {% if pedido.pagamento.status == 'confirmado' %}
-                    ✅ Pix Confirmado
+                    ✅ {{ pedido.pagamento.metodo|default:"PIX" }} Confirmado
                 {% else %}
-                    ⏳ Pagamento {{ pedido.pagamento.status|default:"Pendente"|title }}
+                    ⏳ {{ pedido.pagamento.metodo|default:"PIX" }} · {{ pedido.pagamento.get_status_display|default:"Pendente" }}
                 {% endif %}
             </div>
             <div class="card-footer">

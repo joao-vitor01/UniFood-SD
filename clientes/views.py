@@ -2,15 +2,25 @@ import logging
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib.auth.views import redirect_to_login
 from django.core.mail import send_mail
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from cantina.models import Produto
-from clientes.services import ErroPedido, criar_pedido
+from clientes.models import Pedido
+from clientes.services import (
+    ErroMercadoPago,
+    ErroPedido,
+    criar_cobranca_pix,
+    criar_pedido,
+    mercadopago_configurado,
+    processar_notificacao_pagamento,
+)
 
 from .carrinho import (
     detalhar_carrinho,
@@ -156,16 +166,105 @@ def finalizar_pedido(request):
         messages.warning(request, 'Seu carrinho está vazio.')
         return redirect('cardapio_cliente')
 
+    metodo_bruto = (request.POST.get('metodo_pagamento') or 'PIX').strip()
+    metodo_pagamento = 'Balcão' if metodo_bruto.lower() in ('balcao', 'balcão') else 'PIX'
+
     try:
-        pedido = criar_pedido(cliente, list(carrinho.items()))
+        pedido = criar_pedido(cliente, list(carrinho.items()), metodo_pagamento=metodo_pagamento)
     except ErroPedido as exc:  # inclui EstoqueInsuficienteError
         messages.error(request, str(exc))
         return redirect('carrinho')
 
     limpar_carrinho(request.session)
+
+    if metodo_pagamento == 'PIX':
+        if mercadopago_configurado():
+            try:
+                criar_cobranca_pix(pedido)
+            except ErroMercadoPago as exc:
+                logger.warning('Falha ao gerar Pix na Web para pedido #%s: %s', pedido.pk, exc)
+                messages.warning(
+                    request,
+                    'Seu pedido foi registrado, mas não foi possível gerar o QR Code Pix agora. '
+                    'Você pode tentar novamente ou pagar no balcão.',
+                )
+        messages.success(
+            request,
+            f'Pedido registrado! Código de retirada: {pedido.codigo_retirada}.',
+        )
+        return redirect('pagamento_pedido', pedido_id=pedido.id)
+
     messages.success(
         request,
         f'Pedido registrado! Código de retirada: {pedido.codigo_retirada}. '
-        'Status do pagamento: pendente.',
+        'Pagamento no balcão (pendente até confirmação).',
     )
     return redirect('cardapio_cliente')
+
+
+def _obter_pedido_autorizado(request, pedido_id):
+    qs = Pedido.objects.select_related('cliente', 'pagamento').prefetch_related('itens__produto')
+    if request.user.is_staff or request.user.is_superuser:
+        return get_object_or_404(qs, pk=pedido_id)
+    cliente = getattr(request.user, 'perfil_cliente', None)
+    return get_object_or_404(qs, pk=pedido_id, cliente=cliente)
+
+
+@login_required
+def pagamento_pedido(request, pedido_id):
+    pedido = _obter_pedido_autorizado(request, pedido_id)
+    pagamento = getattr(pedido, 'pagamento', None)
+    return render(
+        request,
+        'clientes/pagamento_pix.html',
+        {
+            'pedido': pedido,
+            'pagamento': pagamento,
+            'mp_ativo': mercadopago_configurado(),
+        },
+    )
+
+
+@login_required
+@require_GET
+def status_pagamento_pedido(request, pedido_id):
+    pedido = _obter_pedido_autorizado(request, pedido_id)
+    pagamento = getattr(pedido, 'pagamento', None)
+    return JsonResponse({
+        'pedido_id': pedido.id,
+        'codigo_retirada': pedido.codigo_retirada,
+        'status': pagamento.status if pagamento else 'pendente',
+        'status_label': pagamento.get_status_display() if pagamento else 'Pendente',
+    })
+
+
+@login_required
+@require_POST
+def verificar_pagamento_pedido(request, pedido_id):
+    pedido = _obter_pedido_autorizado(request, pedido_id)
+    pagamento = getattr(pedido, 'pagamento', None)
+
+    if not pagamento or pagamento.status == 'confirmado':
+        return redirect('pagamento_pedido', pedido_id=pedido.id)
+
+    if not mercadopago_configurado():
+        messages.info(request, 'Pagamento aguardando confirmação no balcão.')
+        return redirect('pagamento_pedido', pedido_id=pedido.id)
+
+    try:
+        if not pagamento.external_id and pagamento.metodo.upper() == 'PIX':
+            criar_cobranca_pix(pedido)
+            messages.success(request, 'QR Code Pix gerado! Escaneie ou copie o código abaixo.')
+        elif pagamento.external_id:
+            resultado = processar_notificacao_pagamento(pagamento.external_id)
+            if resultado['pagamento'] and resultado['pagamento'].status == 'confirmado':
+                messages.success(request, 'Pagamento confirmado com sucesso!')
+            elif resultado['pagamento'] and resultado['pagamento'].status == 'recusado':
+                messages.error(request, 'Este pagamento foi cancelado ou recusado.')
+            else:
+                messages.info(request, 'Pagamento ainda pendente. Assim que compensar, atualizaremos aqui.')
+    except ErroMercadoPago as exc:
+        logger.warning('Falha ao consultar/gerar Pix para pedido #%s: %s', pedido.pk, exc)
+        messages.warning(request, 'Não foi possível consultar o Mercado Pago no momento. Tente novamente em instantes.')
+
+    return redirect('pagamento_pedido', pedido_id=pedido.id)

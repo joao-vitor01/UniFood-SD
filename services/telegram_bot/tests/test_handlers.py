@@ -1,3 +1,4 @@
+import base64
 import unittest
 from unittest.mock import MagicMock
 
@@ -153,6 +154,52 @@ class BotHandlersTests(unittest.TestCase):
         )
         self.handlers.processar_update(self._cb(7003, 'cardapio'))
         self.assertIn('temporariamente indisponível', self.tg.send_message.call_args[0][1])
+
+    def test_confirmar_pix_envia_qrcode_e_copia_e_cola_e_balcao_envia_metodo_balcao(self):
+        cliente = {'id': 7, 'nome': 'Ana', 'cpf': '529.982.247-25', 'email': 'ana@univasf.edu.br'}
+        self.api.buscar_cliente_por_canal.return_value = cliente
+        png_bytes = b'\x89PNG\r\n\x1a\nfake-qr'
+        self.api.criar_pedido.return_value = {
+            'id': 50,
+            'codigo_retirada': 'P501',
+            'status': 'recebido',
+            'status_label': 'Recebido',
+            'total': '6.50',
+            'pagamento': {
+                'metodo': 'PIX',
+                'status': 'pendente',
+                'qr_code': '000201PIX-TELEGRAM',
+                'qr_code_base64': base64.b64encode(png_bytes).decode('ascii'),
+            },
+        }
+
+        self.handlers.processar_update(self._cb(7010, 'add:10'))
+        self.handlers.processar_update(self._cb(7010, 'confirmar:pix'))
+
+        self.api.criar_pedido.assert_called_with(7, {10: 1}, metodo_pagamento='PIX')
+        self.tg.send_photo.assert_called_once()
+        self.assertEqual(self.tg.send_photo.call_args[0][0], 7010)
+        self.assertEqual(self.tg.send_photo.call_args[0][1], png_bytes)
+        ultima_msg = self.tg.send_message.call_args[0][1]
+        self.assertIn('<code>000201PIX-TELEGRAM</code>', ultima_msg)
+        self.assertEqual(self.tg.send_message.call_args[1].get('parse_mode'), 'HTML')
+
+        # Fluxo Balcão não envia foto de QR Code
+        self.tg.send_photo.reset_mock()
+        self.api.criar_pedido.return_value = {
+            'id': 51,
+            'codigo_retirada': 'B502',
+            'status': 'recebido',
+            'status_label': 'Recebido',
+            'total': '6.50',
+            'pagamento': {'metodo': 'Balcão', 'status': 'pendente', 'qr_code': '', 'qr_code_base64': ''},
+        }
+        self.handlers.processar_update(self._cb(7011, 'add:10'))
+        self.handlers.processar_update(self._cb(7011, 'confirmar:balcao'))
+
+        self.api.criar_pedido.assert_called_with(7, {10: 1}, metodo_pagamento='Balcão')
+        self.tg.send_photo.assert_not_called()
+        self.assertIn('no balcão', self.tg.send_message.call_args[0][1])
 
 
 if __name__ == '__main__':

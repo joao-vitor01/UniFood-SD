@@ -3,9 +3,11 @@ import string
 
 from django.db import transaction
 from django.db.models import F
+from django.utils import timezone
 
 from cantina.models import EstoqueDiario, Produto
 from clientes.models import ItemPedido, Pagamento, Pedido
+from clientes.services.eventos import publicar_evento_pagamento_confirmado
 
 
 class ErroPedido(Exception):
@@ -161,3 +163,55 @@ def avancar_status_pedido(pedido, novo_status=None):
     pedido.save(update_fields=['status'])
 
     return pedido
+
+
+def confirmar_pagamento(pagamento_ou_pedido, external_id=None, publicar_evento=True):
+    """Confirma um pagamento de forma transacional e idempotente, notificando o cliente no Redis."""
+    if isinstance(pagamento_ou_pedido, Pedido):
+        pagamento_id = pagamento_ou_pedido.pagamento.pk
+    else:
+        pagamento_id = pagamento_ou_pedido.pk
+
+    pedido_id = None
+    with transaction.atomic():
+        # Trava a linha do pagamento para impedir confirmações duplicadas em webhooks concorrentes
+        pagamento = Pagamento.objects.select_for_update().get(pk=pagamento_id)
+        if pagamento.status == 'confirmado':
+            return False
+
+        campos = ['status', 'confirmado_em']
+        pagamento.status = 'confirmado'
+        pagamento.confirmado_em = timezone.now()
+        if external_id and not pagamento.external_id:
+            pagamento.external_id = str(external_id)
+            campos.append('external_id')
+        pagamento.save(update_fields=campos)
+        pedido_id = pagamento.pedido_id
+
+    # Publica no Redis apenas após o commit no banco para não notificar um pagamento não persistido
+    if publicar_evento and pedido_id:
+        pedido = (
+            Pedido.objects.select_related('cliente', 'pagamento')
+            .prefetch_related('cliente__canais', 'itens__produto')
+            .get(pk=pedido_id)
+        )
+        publicar_evento_pagamento_confirmado(pedido)
+
+    return True
+
+
+def recusar_pagamento(pagamento_ou_pedido):
+    """Marca pagamento pendente como recusado sem reverter pagamentos já confirmados."""
+    if isinstance(pagamento_ou_pedido, Pedido):
+        pagamento_id = pagamento_ou_pedido.pagamento.pk
+    else:
+        pagamento_id = pagamento_ou_pedido.pk
+
+    with transaction.atomic():
+        pagamento = Pagamento.objects.select_for_update().get(pk=pagamento_id)
+        if pagamento.status != 'pendente':
+            return False
+        pagamento.status = 'recusado'
+        pagamento.save(update_fields=['status'])
+
+    return True

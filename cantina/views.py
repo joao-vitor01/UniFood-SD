@@ -2,12 +2,14 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.views.decorators.http import require_POST
 
 from .forms import CategoriaForm, ProdutoForm
 from .models import Categoria, Produto, EstoqueDiario
 from clientes.models import Pedido, Pagamento
 from clientes.services import (
     avancar_status_pedido as avancar_status_pedido_service,
+    confirmar_pagamento,
     obter_estoque_atual,
     publicar_evento_status_pedido,
 )
@@ -161,3 +163,23 @@ def pagamento(request):
             'page_obj': page_obj,
         },
     )
+
+
+@login_required
+@require_POST
+def confirmar_pagamento_balcao(request, pagamento_id):
+    if not (request.user.is_staff or request.user.is_superuser):
+        return redirect('cardapio_cliente')
+
+    pag = get_object_or_404(Pagamento.objects.select_related('pedido'), pk=pagamento_id)
+    if confirmar_pagamento(pag):
+        messages.success(
+            request,
+            f'Pagamento do pedido {pag.pedido.codigo_retirada} confirmado!',
+        )
+    else:
+        messages.info(
+            request,
+            f'O pagamento do pedido {pag.pedido.codigo_retirada} já estava confirmado.',
+        )
+    return redirect('pagamento')

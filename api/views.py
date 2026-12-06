@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 
 import redis
@@ -7,17 +8,25 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import connection, transaction
 from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from api.auth import require_api_key
 from cantina.models import Categoria
 from clientes.models import CanalCliente, Cliente, Pedido, validar_cpf
 from clientes.services import (
+    ErroMercadoPago,
     ErroPedido,
     EstoqueInsuficienteError,
+    criar_cobranca_pix,
     criar_pedido,
     listar_produtos_disponiveis,
+    mercadopago_configurado,
+    processar_notificacao_pagamento,
+    validar_assinatura_webhook,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _ler_json(request):
@@ -58,6 +67,17 @@ def _serializar_pedido(pedido):
         'total': f'{pedido.total:.2f}',
         'criado_em': pedido.criado_em.isoformat(),
         'pagamento_status': pagamento.status if pagamento else None,
+        'pagamento': {
+            'status': pagamento.status,
+            'status_label': pagamento.get_status_display(),
+            'metodo': pagamento.metodo,
+            'external_id': pagamento.external_id,
+            'qr_code': pagamento.qr_code,
+            'qr_code_base64': pagamento.qr_code_base64,
+            'ticket_url': pagamento.ticket_url,
+            'expira_em': pagamento.expira_em.isoformat() if pagamento.expira_em else None,
+            'confirmado_em': pagamento.confirmado_em.isoformat() if pagamento.confirmado_em else None,
+        } if pagamento else None,
         'itens': [
             {
                 'produto_id': item.produto_id,
@@ -273,11 +293,27 @@ def criar_pedido_api(request):
         return JsonResponse({'erro': str(exc), 'codigo': 'pedido_invalido'}, status=400)
 
     pedido = (
-        Pedido.objects.select_related('pagamento')
+        Pedido.objects.select_related('cliente', 'pagamento')
         .prefetch_related('itens__produto')
         .get(pk=pedido.pk)
     )
-    return JsonResponse({'pedido': _serializar_pedido(pedido)}, status=201)
+
+    aviso_pagamento = None
+    if metodo_pagamento.upper() == 'PIX' and mercadopago_configurado():
+        try:
+            criar_cobranca_pix(pedido)
+            pedido.pagamento.refresh_from_db()
+        except ErroMercadoPago as exc:
+            logger.warning('Falha ao gerar Pix no Mercado Pago para pedido #%s: %s', pedido.pk, exc)
+            aviso_pagamento = (
+                'Não foi possível gerar o QR Code Pix agora. '
+                'Seu pedido foi mantido como pendente para pagamento no balcão.'
+            )
+
+    resposta = {'pedido': _serializar_pedido(pedido)}
+    if aviso_pagamento:
+        resposta['aviso_pagamento'] = aviso_pagamento
+    return JsonResponse(resposta, status=201)
 
 
 @require_api_key
@@ -338,4 +374,52 @@ def health(request):
             },
         },
         status=200 if saudavel else 503,
+    )
+
+
+# Endpoint público: recebe notificações do Mercado Pago e valida assinatura + status na origem
+@csrf_exempt
+@require_POST
+def webhook_mercadopago(request):
+    dados = _ler_json(request) or {}
+    tipo = (
+        dados.get('type')
+        or request.GET.get('type')
+        or dados.get('topic')
+        or request.GET.get('topic')
+        or ''
+    ).strip().lower()
+
+    data_obj = dados.get('data') if isinstance(dados.get('data'), dict) else {}
+    data_id = str(
+        request.GET.get('data.id')
+        or data_obj.get('id')
+        or request.GET.get('id')
+        or ''
+    ).strip()
+
+    if not validar_assinatura_webhook(request, data_id=data_id):
+        logger.warning('Webhook Mercado Pago rejeitado: assinatura x-signature inválida.')
+        return JsonResponse({'erro': 'Assinatura inválida.'}, status=401)
+
+    if tipo != 'payment' or not data_id:
+        return JsonResponse({'ok': True, 'ignorado': True}, status=200)
+
+    if not mercadopago_configurado():
+        return JsonResponse({'ok': False, 'erro': 'Mercado Pago não configurado.'}, status=503)
+
+    try:
+        resultado = processar_notificacao_pagamento(data_id)
+    except ErroMercadoPago as exc:
+        logger.warning('Erro ao consultar pagamento %s no Mercado Pago: %s', data_id, exc)
+        return JsonResponse({'erro': 'Falha ao validar pagamento na origem.'}, status=502)
+
+    return JsonResponse(
+        {
+            'ok': True,
+            'encontrado': resultado['encontrado'],
+            'status': resultado['mp_status'],
+            'alterado': resultado['alterado'],
+        },
+        status=200,
     )

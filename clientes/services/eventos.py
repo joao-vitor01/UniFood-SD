@@ -45,8 +45,33 @@ def publicar_evento(payload):
         return False
 
 
+def montar_evento_pagamento_confirmado(pedido):
+    canais = [
+        {'canal': item.canal, 'identificador': item.identificador}
+        for item in pedido.cliente.canais.all()
+    ]
+    pagamento = getattr(pedido, 'pagamento', None)
+    return {
+        'evento': 'pagamento.confirmado',
+        'pedido_id': pedido.id,
+        'codigo_retirada': pedido.codigo_retirada,
+        'status': pedido.status,
+        'status_label': pedido.get_status_display(),
+        'metodo': pagamento.metodo if pagamento else 'PIX',
+        'total': f'{pedido.total:.2f}',
+        'canais': canais,
+    }
+
+
 def publicar_evento_status_pedido(pedido):
     payload = montar_evento_status_pedido(pedido)
+    if not payload['canais']:
+        return False
+    return publicar_evento(payload)
+
+
+def publicar_evento_pagamento_confirmado(pedido):
+    payload = montar_evento_pagamento_confirmado(pedido)
     if not payload['canais']:
         return False
     return publicar_evento(payload)
