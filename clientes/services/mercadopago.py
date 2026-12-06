@@ -5,8 +5,10 @@ import json
 import logging
 import re
 import socket
+import time
 import urllib.error
 import urllib.request
+import uuid
 
 from django.conf import settings
 from django.utils import timezone
@@ -111,11 +113,19 @@ def _extrair_dados_pix_order(dados):
         'qr_code': pm.get('qr_code') or poi.get('qr_code') or '',
         'qr_code_base64': pm.get('qr_code_base64') or poi.get('qr_code_base64') or '',
         'ticket_url': pm.get('ticket_url') or poi.get('ticket_url') or '',
+        'date_of_expiration': primeiro_pag.get('date_of_expiration') or dados.get('date_of_expiration'),
         'payment_status': (primeiro_pag.get('status') or '').lower(),
     }
 
 
-def criar_cobranca_pix(pedido):
+def _eh_erro_idempotencia_inconsistente(exc):
+    if exc.status_code != 409 or not isinstance(exc.payload, dict):
+        return False
+    erros = exc.payload.get('errors') or []
+    return any(isinstance(e, dict) and e.get('code') == 'order_inconsistent_state' for e in erros)
+
+
+def criar_cobranca_pix(pedido, max_tentativas_qr=5, intervalo_qr_segundos=1.0):
     """Cria (ou reaproveita) uma ordem Pix na Orders API (/v1/orders) do Mercado Pago."""
     pagamento = pedido.pagamento
     if pagamento.external_id and pagamento.qr_code:
@@ -163,20 +173,48 @@ def criar_cobranca_pix(pedido):
         },
     }
 
-    # Envia X-Idempotency-Key fixa por pedido para evitar cobrança duplicada em retentativas de rede
-    dados = _requisicao_mercadopago(
-        'POST',
-        '/v1/orders',
-        payload=payload,
-        extra_headers={'X-Idempotency-Key': f'unifood-pedido-{pedido.id}'},
-    )
+    # Envia X-Idempotency-Key fixa por pedido para evitar cobrança duplicada em retentativas de rede.
+    # Se uma chave antiga ficou presa em estado inconsistente (HTTP 409), retenta 1 vez com nova chave.
+    chave_idempotencia = f'unifood-pedido-{pedido.id}'
+    try:
+        dados = _requisicao_mercadopago(
+            'POST',
+            '/v1/orders',
+            payload=payload,
+            extra_headers={'X-Idempotency-Key': chave_idempotencia},
+        )
+    except ErroMercadoPago as exc:
+        if not _eh_erro_idempotencia_inconsistente(exc):
+            raise
+        nova_chave = f'unifood-pedido-{pedido.id}-{uuid.uuid4().hex[:8]}'
+        logger.info('Retentando criação de ordem Pix para pedido #%s com nova chave de idempotência.', pedido.id)
+        dados = _requisicao_mercadopago(
+            'POST',
+            '/v1/orders',
+            payload=payload,
+            extra_headers={'X-Idempotency-Key': nova_chave},
+        )
 
+    external_id = str(dados.get('id') or '')
     pix_info = _extrair_dados_pix_order(dados)
-    pagamento.external_id = str(dados.get('id') or '')
+
+    # A Orders API pode operar em automatic_async e levar ~2-4s para preencher o QR Code Pix
+    if external_id and not pix_info['qr_code']:
+        for _ in range(max_tentativas_qr):
+            time.sleep(intervalo_qr_segundos)
+            try:
+                dados = consultar_cobranca(external_id)
+            except ErroMercadoPago:
+                break
+            pix_info = _extrair_dados_pix_order(dados)
+            if pix_info['qr_code']:
+                break
+
+    pagamento.external_id = external_id
     pagamento.qr_code = pix_info['qr_code']
     pagamento.qr_code_base64 = pix_info['qr_code_base64']
     pagamento.ticket_url = pix_info['ticket_url']
-    pagamento.expira_em = _parse_data_mp(dados.get('date_of_expiration')) or expira_em
+    pagamento.expira_em = _parse_data_mp(pix_info['date_of_expiration']) or expira_em
     pagamento.save(
         update_fields=['external_id', 'qr_code', 'qr_code_base64', 'ticket_url', 'expira_em']
     )
@@ -266,6 +304,27 @@ def processar_notificacao_pagamento(external_id):
             'mp_status': mp_status,
             'alterado': False,
         }
+
+    # Preenche QR Code / Copia-e-Cola caso tenham chegado de forma assíncrona via webhook
+    campos_pix = []
+    if mp_id and not pagamento.external_id:
+        pagamento.external_id = mp_id
+        campos_pix.append('external_id')
+    if pix_info['qr_code'] and not pagamento.qr_code:
+        pagamento.qr_code = pix_info['qr_code']
+        campos_pix.append('qr_code')
+    if pix_info['qr_code_base64'] and not pagamento.qr_code_base64:
+        pagamento.qr_code_base64 = pix_info['qr_code_base64']
+        campos_pix.append('qr_code_base64')
+    if pix_info['ticket_url'] and not pagamento.ticket_url:
+        pagamento.ticket_url = pix_info['ticket_url']
+        campos_pix.append('ticket_url')
+    expira_mp = _parse_data_mp(pix_info['date_of_expiration'])
+    if expira_mp and not pagamento.expira_em:
+        pagamento.expira_em = expira_mp
+        campos_pix.append('expira_em')
+    if campos_pix:
+        pagamento.save(update_fields=campos_pix)
 
     alterado = False
     if mp_status in ('processed', 'paid', 'approved') or pix_info['payment_status'] in ('processed', 'approved'):
