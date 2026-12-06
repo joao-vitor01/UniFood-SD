@@ -6,7 +6,7 @@ from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 
-from clientes.models import Cliente
+from clientes.models import CanalCliente, Cliente, Pedido
 
 
 class EmailERecuperacaoSenhaTests(TestCase):
@@ -101,6 +101,69 @@ class EmailERecuperacaoSenhaTests(TestCase):
         self.assertEqual(mail.outbox[0].subject, '[UniFood] Bem-vindo(a) à Cantina Universitária!')
         self.assertEqual(mail.outbox[0].to, ['fernanda@univasf.edu.br'])
         self.assertIn('fernanda_costa', mail.outbox[0].body)
+        self.assertEqual(len(mail.outbox[0].alternatives), 1)
+        self.assertEqual(mail.outbox[0].alternatives[0][1], 'text/html')
+        self.assertIn('Acessar o UniFood', mail.outbox[0].alternatives[0][0])
+
+    def test_cadastro_vincula_conta_web_a_cliente_criado_pelo_telegram(self):
+        cliente_tg = Cliente.objects.create(
+            nome='Alan Telegram',
+            cpf='529.982.247-25',
+            email='fake@example.com',
+            user=None,
+        )
+        CanalCliente.objects.create(
+            cliente=cliente_tg,
+            canal=CanalCliente.Canal.TELEGRAM,
+            identificador='999888',
+        )
+        pedido_antigo = Pedido.objects.create(
+            cliente=cliente_tg,
+            status='recebido',
+            codigo_retirada='T101',
+        )
+
+        response = self.client.post(
+            reverse('cadastrar_cliente'),
+            {
+                'nome': 'Alan Real',
+                'cpf': '52998224725',
+                'email': 'alan.real@univasf.edu.br',
+                'username': 'alan_web',
+                'senha': 'SenhaSegura#2026',
+                'confirmar_senha': 'SenhaSegura#2026',
+            },
+        )
+        self.assertRedirects(response, reverse('login'))
+        self.assertEqual(Cliente.objects.count(), 1)
+        cliente_tg.refresh_from_db()
+        self.assertIsNotNone(cliente_tg.user)
+        self.assertEqual(cliente_tg.user.username, 'alan_web')
+        self.assertEqual(cliente_tg.email, 'alan.real@univasf.edu.br')
+        self.assertEqual(cliente_tg.canais.count(), 1)
+        self.assertTrue(cliente_tg.pedidos.filter(pk=pedido_antigo.pk).exists())
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_cadastro_bloqueia_cpf_que_ja_possui_conta_web(self):
+        Cliente.objects.create(
+            nome='Dono Original',
+            cpf='529.982.247-25',
+            email='dono@univasf.edu.br',
+            user=self.user,
+        )
+        response = self.client.post(
+            reverse('cadastrar_cliente'),
+            {
+                'nome': 'Invasor',
+                'cpf': '529.982.247-25',
+                'email': 'outro@univasf.edu.br',
+                'username': 'novo_user',
+                'senha': 'SenhaSegura#2026',
+                'confirmar_senha': 'SenhaSegura#2026',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username='novo_user').exists())
 
     @patch('clientes.views.send_mail', side_effect=OSError('smtp indisponivel'))
     def test_cadastro_continua_funcionando_se_smtp_falhar(self, _mock_send_mail):
