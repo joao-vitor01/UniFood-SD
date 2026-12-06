@@ -1,0 +1,44 @@
+{% extends 'cantina/base.html' %}
+{% block title %}Cadastrar Produto - UniFood{% endblock %}
+{% block home_active %}{% endblock %}
+{% block products_active %}active{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .product-form { max-width: 640px; padding: 24px; }
+    .product-form p { margin-bottom: 18px; }
+    .product-form label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+    .product-form .form-input {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        font-size: 15px;
+        color: var(--text-main);
+        background: #fff;
+    }
+    .product-form .form-input:focus-visible { outline: 2px solid var(--brand-orange); outline-offset: 2px; }
+    .product-form .btn-action { width: auto; }
+    .back-link { display: inline-block; color: var(--brand-orange); margin-bottom: 20px; text-decoration: none; font-weight: 600; }
+    .errorlist { list-style: none; color: #9b3010; font-size: 13px; margin-bottom: 10px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{% url 'produtos' %}">← Voltar para Produtos e Categorias</a>
+<div class="page-header">
+    <span class="page-title">Gestão de cardápio</span>
+    <h1>Cadastrar Novo Produto</h1>
+    <p>Adicione um produto ao cardápio e defina opcionalmente seu estoque inicial.</p>
+</div>
+
+{% include 'clientes/_mensagens.html' %}
+
+<div class="card product-form">
+    <form method="post" action="">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn-action btn-orange">Salvar Produto</button>
+    </form>
+</div>
+{% endblock %}

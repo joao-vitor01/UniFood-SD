@@ -3,8 +3,10 @@ from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
 from cantina.views import (
+    atualizar_estoque,
     avancar_status_pedido,
     cadastrar_categoria,
+    cadastrar_produto,
     cardapio_cliente,
     confirmar_pagamento_balcao,
     estoque_diario,
@@ -18,6 +20,7 @@ from clientes.views import (
     atualizar_carrinho,
     cadastrar_cliente,
     finalizar_pedido,
+    meus_pedidos,
     pagamento_pedido,
     status_pagamento_pedido,
     ver_carrinho,
@@ -66,6 +69,7 @@ urlpatterns = [
 
     path('cadastro/', cadastrar_cliente, name='cadastrar_cliente'),
     path('cardapio/', cardapio_cliente, name='cardapio_cliente'),
+    path('meus-pedidos/', meus_pedidos, name='meus_pedidos'),
 
     path('carrinho/', ver_carrinho, name='carrinho'),
     path('carrinho/adicionar/<int:produto_id>/', adicionar_ao_carrinho, name='carrinho_adicionar'),
@@ -77,8 +81,10 @@ urlpatterns = [
     path('pedidos/<int:pedido_id>/pagamento/verificar/', verificar_pagamento_pedido, name='verificar_pagamento_pedido'),
 
     path('categoria/nova/', cadastrar_categoria, name='nova_categoria'),
+    path('produto/novo/', cadastrar_produto, name='novo_produto'),
     path('produtos/', listar_produtos, name='produtos'),
     path('estoque/', estoque_diario, name='estoque_diario'),
+    path('estoque/<int:estoque_id>/atualizar/', atualizar_estoque, name='atualizar_estoque'),
     path('pagamento/', pagamento, name='pagamento'),
     path('pagamento/<int:pagamento_id>/confirmar/', confirmar_pagamento_balcao, name='confirmar_pagamento_balcao'),
 
