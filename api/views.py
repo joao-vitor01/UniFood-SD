@@ -12,6 +12,12 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from api.auth import require_api_key
+from api.idempotency import (
+    adquirir_ou_recuperar,
+    extrair_idempotency_key,
+    liberar_chave,
+    registrar_sucesso,
+)
 from cantina.models import Categoria
 from clientes.models import CanalCliente, Cliente, Pedido, validar_cpf
 from clientes.services import (
@@ -270,50 +276,90 @@ def criar_cliente(request):
 @require_api_key
 @require_POST
 def criar_pedido_api(request):
-    dados = _ler_json(request)
-    if dados is None:
-        return JsonResponse({'erro': 'Corpo JSON inválido.'}, status=400)
-
-    cliente_id = dados.get('cliente_id')
-    itens = dados.get('itens')
-    metodo_pagamento = (dados.get('metodo_pagamento') or 'PIX').strip() or 'PIX'
-
-    cliente = Cliente.objects.filter(pk=cliente_id).first() if cliente_id else None
-    if not cliente:
+    chave_idempotencia, erro_chave = extrair_idempotency_key(request)
+    if erro_chave:
         return JsonResponse(
-            {'erro': 'Cliente não encontrado.', 'codigo': 'cliente_nao_encontrado'},
-            status=404,
+            {'erro': erro_chave, 'codigo': 'idempotency_key_invalida'},
+            status=400,
         )
 
+    # Evita duplicação de pedidos em retentativas de rede ou cliques duplos
+    lock_adquirido = False
+    if chave_idempotencia:
+        situacao, registro = adquirir_ou_recuperar(chave_idempotencia)
+        if situacao == 'reproduzir':
+            resp_cache = JsonResponse(registro['body'], status=registro.get('status_code', 201))
+            resp_cache['Idempotency-Replayed'] = 'true'
+            return resp_cache
+        if situacao == 'em_andamento':
+            return JsonResponse(
+                {
+                    'erro': 'Requisição com esta Idempotency-Key já está em processamento.',
+                    'codigo': 'requisicao_em_andamento',
+                },
+                status=409,
+            )
+        lock_adquirido = situacao == 'adquirido'
+
     try:
-        pedido = criar_pedido(cliente, itens, metodo_pagamento=metodo_pagamento)
-    except EstoqueInsuficienteError as exc:
-        return JsonResponse({'erro': str(exc), 'codigo': 'estoque_insuficiente'}, status=409)
-    except ErroPedido as exc:
-        return JsonResponse({'erro': str(exc), 'codigo': 'pedido_invalido'}, status=400)
+        dados = _ler_json(request)
+        if dados is None:
+            if lock_adquirido:
+                liberar_chave(chave_idempotencia)
+            return JsonResponse({'erro': 'Corpo JSON inválido.'}, status=400)
 
-    pedido = (
-        Pedido.objects.select_related('cliente', 'pagamento')
-        .prefetch_related('itens__produto')
-        .get(pk=pedido.pk)
-    )
+        cliente_id = dados.get('cliente_id')
+        itens = dados.get('itens')
+        metodo_pagamento = (dados.get('metodo_pagamento') or 'PIX').strip() or 'PIX'
 
-    aviso_pagamento = None
-    if metodo_pagamento.upper() == 'PIX' and mercadopago_configurado():
-        try:
-            criar_cobranca_pix(pedido)
-            pedido.pagamento.refresh_from_db()
-        except ErroMercadoPago as exc:
-            logger.warning('Falha ao gerar Pix no Mercado Pago para pedido #%s: %s', pedido.pk, exc)
-            aviso_pagamento = (
-                'Não foi possível gerar o QR Code Pix agora. '
-                'Seu pedido foi mantido como pendente para pagamento no balcão.'
+        cliente = Cliente.objects.filter(pk=cliente_id).first() if cliente_id else None
+        if not cliente:
+            if lock_adquirido:
+                liberar_chave(chave_idempotencia)
+            return JsonResponse(
+                {'erro': 'Cliente não encontrado.', 'codigo': 'cliente_nao_encontrado'},
+                status=404,
             )
 
-    resposta = {'pedido': _serializar_pedido(pedido)}
-    if aviso_pagamento:
-        resposta['aviso_pagamento'] = aviso_pagamento
-    return JsonResponse(resposta, status=201)
+        try:
+            pedido = criar_pedido(cliente, itens, metodo_pagamento=metodo_pagamento)
+        except EstoqueInsuficienteError as exc:
+            if lock_adquirido:
+                liberar_chave(chave_idempotencia)
+            return JsonResponse({'erro': str(exc), 'codigo': 'estoque_insuficiente'}, status=409)
+        except ErroPedido as exc:
+            if lock_adquirido:
+                liberar_chave(chave_idempotencia)
+            return JsonResponse({'erro': str(exc), 'codigo': 'pedido_invalido'}, status=400)
+
+        pedido = (
+            Pedido.objects.select_related('cliente', 'pagamento')
+            .prefetch_related('itens__produto')
+            .get(pk=pedido.pk)
+        )
+
+        aviso_pagamento = None
+        if metodo_pagamento.upper() == 'PIX' and mercadopago_configurado():
+            try:
+                criar_cobranca_pix(pedido)
+                pedido.pagamento.refresh_from_db()
+            except ErroMercadoPago as exc:
+                logger.warning('Falha ao gerar Pix no Mercado Pago para pedido #%s: %s', pedido.pk, exc)
+                aviso_pagamento = (
+                    'Não foi possível gerar o QR Code Pix agora. '
+                    'Seu pedido foi mantido como pendente para pagamento no balcão.'
+                )
+
+        resposta = {'pedido': _serializar_pedido(pedido)}
+        if aviso_pagamento:
+            resposta['aviso_pagamento'] = aviso_pagamento
+        if lock_adquirido:
+            registrar_sucesso(chave_idempotencia, 201, resposta)
+        return JsonResponse(resposta, status=201)
+    except Exception:
+        if lock_adquirido:
+            liberar_chave(chave_idempotencia)
+        raise
 
 
 @require_api_key

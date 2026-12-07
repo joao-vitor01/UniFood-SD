@@ -218,6 +218,7 @@ LOGIN_URL = '/login/'
 UNIFOOD_API_KEY = os.environ.get('UNIFOOD_API_KEY', 'unifood-dev-api-key')
 REDIS_URL = os.environ.get('REDIS_URL', '')
 REDIS_EVENT_QUEUE = os.environ.get('REDIS_EVENT_QUEUE', 'unifood:eventos:pedidos')
+IDEMPOTENCY_TTL_SECONDS = int(os.environ.get('IDEMPOTENCY_TTL_SECONDS', '600') or '600')
 
 # Envio de e-mail (SMTP quando EMAIL_HOST estiver definido; console em desenvolvimento)
 EMAIL_HOST = os.environ.get('EMAIL_HOST', '').strip()

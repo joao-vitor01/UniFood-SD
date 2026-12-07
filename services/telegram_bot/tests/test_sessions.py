@@ -103,7 +103,11 @@ class RedisSessionStoreTests(unittest.TestCase):
         handlers_instancia_2.processar_update(cb_confirmar)
 
         # A nova instância recuperou o carrinho com chave inteira {10: 2} e criou o pedido
-        api.criar_pedido.assert_called_once_with(7, {10: 2}, metodo_pagamento='Balcão')
+        api.criar_pedido.assert_called_once()
+        args, kwargs = api.criar_pedido.call_args
+        self.assertEqual(args, (7, {10: 2}))
+        self.assertEqual(kwargs['metodo_pagamento'], 'Balcão')
+        self.assertTrue(kwargs['idempotency_key'].startswith('tg-9001-'))
         # Após finalizar e esvaziar o carrinho, a chave é removida do Redis
         self.assertNotIn(chave, fake_redis.dados)
 

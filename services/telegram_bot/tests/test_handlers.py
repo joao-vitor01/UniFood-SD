@@ -92,10 +92,14 @@ class BotHandlersTests(unittest.TestCase):
         self.assertIn('1x Coxinha', resumo)
         self.assertIn('R$ 6,50', resumo)
 
-        # Agora cliente está vinculado e confirma o pedido
+        # Agora cliente está vinculado e confirma o pedido (com Idempotency-Key)
         self.api.buscar_cliente_por_canal.return_value = cliente_vinculado
         self.handlers.processar_update(self._cb(7001, 'confirmar'))
-        self.api.criar_pedido.assert_called_once_with(7, {10: 1}, metodo_pagamento='PIX')
+        self.api.criar_pedido.assert_called_once()
+        args, kwargs = self.api.criar_pedido.call_args
+        self.assertEqual(args, (7, {10: 1}))
+        self.assertEqual(kwargs['metodo_pagamento'], 'PIX')
+        self.assertTrue(kwargs['idempotency_key'].startswith('tg-7001-'))
         self.assertIn('A104', self.tg.send_message.call_args[0][1])
 
     def test_cadastro_guiado_3_passos_e_consulta_meus_pedidos(self):
@@ -176,7 +180,10 @@ class BotHandlersTests(unittest.TestCase):
         self.handlers.processar_update(self._cb(7010, 'add:10'))
         self.handlers.processar_update(self._cb(7010, 'confirmar:pix'))
 
-        self.api.criar_pedido.assert_called_with(7, {10: 1}, metodo_pagamento='PIX')
+        args_pix, kwargs_pix = self.api.criar_pedido.call_args
+        self.assertEqual(args_pix, (7, {10: 1}))
+        self.assertEqual(kwargs_pix['metodo_pagamento'], 'PIX')
+        self.assertTrue(kwargs_pix['idempotency_key'].startswith('tg-7010-'))
         self.tg.send_photo.assert_called_once()
         self.assertEqual(self.tg.send_photo.call_args[0][0], 7010)
         self.assertEqual(self.tg.send_photo.call_args[0][1], png_bytes)
@@ -197,9 +204,44 @@ class BotHandlersTests(unittest.TestCase):
         self.handlers.processar_update(self._cb(7011, 'add:10'))
         self.handlers.processar_update(self._cb(7011, 'confirmar:balcao'))
 
-        self.api.criar_pedido.assert_called_with(7, {10: 1}, metodo_pagamento='Balcão')
+        args_balcao, kwargs_balcao = self.api.criar_pedido.call_args
+        self.assertEqual(args_balcao, (7, {10: 1}))
+        self.assertEqual(kwargs_balcao['metodo_pagamento'], 'Balcão')
+        self.assertTrue(kwargs_balcao['idempotency_key'].startswith('tg-7011-'))
         self.tg.send_photo.assert_not_called()
         self.assertIn('no balcão', self.tg.send_message.call_args[0][1])
+
+    def test_retentativa_checkout_reusa_mesma_idempotency_key(self):
+        self.api.buscar_cliente_por_canal.return_value = {
+            'id': 7,
+            'nome': 'Carlos',
+            'cpf': '529.982.247-25',
+            'email': 'carlos@univasf.edu.br',
+        }
+        self.handlers.processar_update(self._cb(7020, 'add:10'))
+
+        # Primeira tentativa falha por indisponibilidade temporária
+        self.api.criar_pedido.side_effect = UnifoodApiError(
+            'Timeout',
+            status_code=503,
+            codigo='api_indisponivel',
+        )
+        self.handlers.processar_update(self._cb(7020, 'confirmar:pix'))
+        primeira_chave = self.api.criar_pedido.call_args[1]['idempotency_key']
+
+        # Retentativa imediata do mesmo carrinho envia a mesma Idempotency-Key
+        self.api.criar_pedido.side_effect = None
+        self.api.criar_pedido.return_value = {
+            'id': 60,
+            'codigo_retirada': 'I600',
+            'status': 'recebido',
+            'status_label': 'Recebido',
+            'total': '6.50',
+            'pagamento': {'metodo': 'PIX', 'status': 'pendente'},
+        }
+        self.handlers.processar_update(self._cb(7020, 'confirmar:pix'))
+        segunda_chave = self.api.criar_pedido.call_args[1]['idempotency_key']
+        self.assertEqual(primeira_chave, segunda_chave)
 
 
 if __name__ == '__main__':

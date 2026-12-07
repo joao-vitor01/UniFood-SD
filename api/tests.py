@@ -3,6 +3,7 @@ import json
 from unittest.mock import MagicMock, patch
 
 import redis
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -13,6 +14,7 @@ from clientes.models import CanalCliente, Cliente, Pedido
 @override_settings(UNIFOOD_API_KEY='test-secret-key')
 class ApiV1Tests(TestCase):
     def setUp(self):
+        cache.clear()
         self.headers = {'HTTP_X_API_KEY': 'test-secret-key'}
         self.cat_salgados = Categoria.objects.create(nome='Salgados')
         self.cat_vazia = Categoria.objects.create(nome='Vazia')
@@ -167,6 +169,73 @@ class ApiV1Tests(TestCase):
         pedidos = resp_lista.json()['pedidos']
         self.assertEqual(len(pedidos), 1)
         self.assertEqual(pedidos[0]['codigo_retirada'], pedido_json['codigo_retirada'])
+
+    def test_idempotency_key_evita_pedido_duplicado_e_retorna_replay(self):
+        payload = {
+            'cliente_id': self.cliente.id,
+            'itens': [{'produto_id': self.coxinha.id, 'quantidade': 2}],
+            'metodo_pagamento': 'Balcão',
+        }
+        headers_idem = {**self.headers, 'HTTP_IDEMPOTENCY_KEY': 'tg-9001-checkout-abc'}
+
+        with override_settings(REDIS_URL=''):
+            resp_1 = self._post_json(reverse('api_criar_pedido'), payload, headers=headers_idem)
+            resp_2 = self._post_json(reverse('api_criar_pedido'), payload, headers=headers_idem)
+
+        self.assertEqual(resp_1.status_code, 201)
+        self.assertEqual(resp_2.status_code, 201)
+        self.assertEqual(resp_2.get('Idempotency-Replayed'), 'true')
+        self.assertEqual(resp_1.json()['pedido']['id'], resp_2.json()['pedido']['id'])
+        # Pedido criado apenas uma vez e estoque descontado apenas uma vez (3 - 2 = 1)
+        self.assertEqual(Pedido.objects.count(), 1)
+        self.estoque_coxinha.refresh_from_db()
+        self.assertEqual(self.estoque_coxinha.quantidade, 1)
+
+    def test_idempotency_key_invalida_retorna_400_e_erro_libera_chave(self):
+        # Chave com espaço -> 400
+        headers_invalida = {**self.headers, 'HTTP_IDEMPOTENCY_KEY': 'chave invalida com espaco'}
+        resp_inv = self._post_json(
+            reverse('api_criar_pedido'),
+            {'cliente_id': self.cliente.id, 'itens': [{'produto_id': self.coxinha.id, 'quantidade': 1}]},
+            headers=headers_invalida,
+        )
+        self.assertEqual(resp_inv.status_code, 400)
+        self.assertEqual(resp_inv.json()['codigo'], 'idempotency_key_invalida')
+
+        # Se a primeira tentativa falhar (estoque insuficiente), a chave é liberada para nova tentativa válida
+        headers_retry = {**self.headers, 'HTTP_IDEMPOTENCY_KEY': 'tg-retry-key-1'}
+        with override_settings(REDIS_URL=''):
+            resp_err = self._post_json(
+                reverse('api_criar_pedido'),
+                {'cliente_id': self.cliente.id, 'itens': [{'produto_id': self.coxinha.id, 'quantidade': 99}]},
+                headers=headers_retry,
+            )
+            self.assertEqual(resp_err.status_code, 409)
+
+            resp_ok = self._post_json(
+                reverse('api_criar_pedido'),
+                {'cliente_id': self.cliente.id, 'itens': [{'produto_id': self.coxinha.id, 'quantidade': 1}]},
+                headers=headers_retry,
+            )
+            self.assertEqual(resp_ok.status_code, 201)
+            self.assertEqual(Pedido.objects.count(), 1)
+
+    @patch('api.idempotency._obter_cliente_redis')
+    def test_idempotency_key_em_andamento_no_redis_retorna_409(self, mock_get_redis):
+        fake_redis = MagicMock()
+        fake_redis.set.return_value = False
+        fake_redis.get.return_value = json.dumps({'estado': 'em_andamento'})
+        mock_get_redis.return_value = fake_redis
+
+        headers_idem = {**self.headers, 'HTTP_IDEMPOTENCY_KEY': 'tg-concurrent-1'}
+        resp = self._post_json(
+            reverse('api_criar_pedido'),
+            {'cliente_id': self.cliente.id, 'itens': [{'produto_id': self.coxinha.id, 'quantidade': 1}]},
+            headers=headers_idem,
+        )
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json()['codigo'], 'requisicao_em_andamento')
+        self.assertEqual(Pedido.objects.count(), 0)
 
 
 class HealthEndpointTests(TestCase):

@@ -16,6 +16,7 @@ def nova_sessao():
         'cadastro': {},
         'carrinho': {},
         'acao_pendente': None,
+        'checkout_key': None,
     }
 
 
@@ -42,6 +43,7 @@ def normalizar_sessao(dados):
         'cadastro': dict(cadastro_bruto) if isinstance(cadastro_bruto, dict) else {},
         'carrinho': carrinho_normalizado,
         'acao_pendente': dados.get('acao_pendente'),
+        'checkout_key': dados.get('checkout_key'),
     }
 
 
@@ -165,6 +167,7 @@ class RedisSessionStore:
             # JSON exige chaves string; ao carregar, normalizar_sessao converte de volta para int
             'carrinho': {str(k): v for k, v in normalizada['carrinho'].items()},
             'acao_pendente': normalizada['acao_pendente'],
+            'checkout_key': normalizada['checkout_key'],
         }
 
         try:
