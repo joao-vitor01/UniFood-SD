@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load humanize i18n %}
+{% load i18n %}
 {% block title %}UniFood - {% trans "Fila de Pedidos" %}{% endblock %}
 {% block home_active %}active{% endblock %}
 
@@ -11,44 +11,16 @@
 </div>
 
 <div class="kanban-board">
-    
+
     <!-- COLUNA: RECEBIDO -->
     <div class="kanban-col col-recebido">
         <div class="col-header">
             <span>📥 {% trans "Recebido" %}</span>
             <span class="badge-count">{{ col_recebido.count }}</span>
         </div>
-        
+        {% trans "Iniciar preparo" as lbl_iniciar %}
         {% for pedido in col_recebido %}
-        <div class="card">
-            <div class="card-header">
-                <span>Código de Retirada</span>
-                <span>{{ pedido.criado_em|time:"H:i" }}</span>
-            </div>
-            <div class="card-code">{{ pedido.codigo_retirada }}</div>
-            <div class="card-client">{{ pedido.cliente.nome }}</div>
-            <div class="card-items">
-                {% for item in pedido.itens.all %}
-                    {{ item.quantidade }}x {{ item.produto.nome }}<br>
-                {% empty %}
-                    <em>Sem itens cadastrados</em>
-                {% endfor %}
-            </div>
-            <div class="badge-pix">
-                {% if pedido.pagamento.status == 'confirmado' %}
-                    ✅ {{ pedido.pagamento.metodo|default:"PIX" }} Confirmado
-                {% else %}
-                    ⏳ {{ pedido.pagamento.metodo|default:"PIX" }} · {{ pedido.pagamento.get_status_display|default:"Pendente" }}
-                {% endif %}
-            </div>
-            <div class="card-footer">
-                <span>{{ pedido.criado_em|naturaltime }}</span>
-                <span class="card-price">R$ {{ pedido.total|intcomma }}</span>
-            </div>
-            <a href="{% url 'avancar_status_pedido' pedido.id %}" class="btn-action btn-orange" style="text-decoration: none;">
-                ➡️ {% trans "Iniciar preparo" %}
-            </a>
-        </div>
+            {% include 'cantina/includes/_kanban_card.html' with pedido=pedido btn_class='btn-orange' btn_icon='➡️' btn_label=lbl_iniciar %}
         {% empty %}
         <p style="color: #999; font-size: 13px; text-align: center; margin-top: 20px;">{% trans "Nenhum pedido novo." %}</p>
         {% endfor %}
@@ -60,37 +32,9 @@
             <span>🧑‍🍳 {% trans "Em Preparo" %}</span>
             <span class="badge-count">{{ col_preparo.count }}</span>
         </div>
-        
+        {% trans "Marcar pronto" as lbl_pronto %}
         {% for pedido in col_preparo %}
-        <div class="card">
-            <div class="card-header">
-                <span>Código de Retirada</span>
-                <span>{{ pedido.criado_em|time:"H:i" }}</span>
-            </div>
-            <div class="card-code">{{ pedido.codigo_retirada }}</div>
-            <div class="card-client">{{ pedido.cliente.nome }}</div>
-            <div class="card-items">
-                {% for item in pedido.itens.all %}
-                    {{ item.quantidade }}x {{ item.produto.nome }}<br>
-                {% empty %}
-                    <em>Sem itens cadastrados</em>
-                {% endfor %}
-            </div>
-            <div class="badge-pix">
-                {% if pedido.pagamento.status == 'confirmado' %}
-                    ✅ {{ pedido.pagamento.metodo|default:"PIX" }} Confirmado
-                {% else %}
-                    ⏳ {{ pedido.pagamento.metodo|default:"PIX" }} · {{ pedido.pagamento.get_status_display|default:"Pendente" }}
-                {% endif %}
-            </div>
-            <div class="card-footer">
-                <span style="color: #d94e1e;">{{ pedido.criado_em|naturaltime }}</span>
-                <span class="card-price">R$ {{ pedido.total|intcomma }}</span>
-            </div>
-            <a href="{% url 'avancar_status_pedido' pedido.id %}" class="btn-action btn-orange" style="text-decoration: none;">
-                ✔️ {% trans "Marcar pronto" %}
-            </a>
-        </div>
+            {% include 'cantina/includes/_kanban_card.html' with pedido=pedido btn_class='btn-orange' btn_icon='✔️' btn_label=lbl_pronto time_highlight=True %}
         {% empty %}
         <p style="color: #999; font-size: 13px; text-align: center; margin-top: 20px;">{% trans "Nenhum pedido em preparo." %}</p>
         {% endfor %}
@@ -102,37 +46,9 @@
             <span>🛍️ {% trans "Pronto" %}</span>
             <span class="badge-count">{{ col_pronto.count }}</span>
         </div>
-
+        {% trans "Confirmar entrega" as lbl_entregar %}
         {% for pedido in col_pronto %}
-        <div class="card">
-            <div class="card-header">
-                <span>Código de Retirada</span>
-                <span>{{ pedido.criado_em|time:"H:i" }}</span>
-            </div>
-            <div class="card-code">{{ pedido.codigo_retirada }}</div>
-            <div class="card-client">{{ pedido.cliente.nome }}</div>
-            <div class="card-items">
-                {% for item in pedido.itens.all %}
-                    {{ item.quantidade }}x {{ item.produto.nome }}<br>
-                {% empty %}
-                    <em>Sem itens cadastrados</em>
-                {% endfor %}
-            </div>
-            <div class="badge-pix">
-                {% if pedido.pagamento.status == 'confirmado' %}
-                    ✅ {{ pedido.pagamento.metodo|default:"PIX" }} Confirmado
-                {% else %}
-                    ⏳ {{ pedido.pagamento.metodo|default:"PIX" }} · {{ pedido.pagamento.get_status_display|default:"Pendente" }}
-                {% endif %}
-            </div>
-            <div class="card-footer">
-                <span>Aguardando retirada · {{ pedido.criado_em|naturaltime }}</span>
-                <span class="card-price">R$ {{ pedido.total|intcomma }}</span>
-            </div>
-            <a href="{% url 'avancar_status_pedido' pedido.id %}" class="btn-action btn-green" style="text-decoration: none;">
-                ✔️ {% trans "Confirmar entrega" %}
-            </a>
-        </div>
+            {% include 'cantina/includes/_kanban_card.html' with pedido=pedido btn_class='btn-green' btn_icon='✔️' btn_label=lbl_entregar time_prefix='Aguardando retirada' %}
         {% empty %}
         <p style="color: #999; font-size: 13px; text-align: center; margin-top: 20px;">{% trans "Nenhum pedido pronto." %}</p>
         {% endfor %}
@@ -144,35 +60,8 @@
             <span>✅ {% trans "Entregue" %}</span>
             <span class="badge-count">{{ col_entregue.count }}</span>
         </div>
-
         {% for pedido in col_entregue %}
-        <div class="card" style="opacity: 0.7;">
-            <div class="card-header">
-                <span>Código de Retirada</span>
-                <span>{{ pedido.criado_em|time:"H:i" }}</span>
-            </div>
-            <div class="card-code" style="color: #888;">{{ pedido.codigo_retirada }}</div>
-            <div class="card-client">{{ pedido.cliente.nome }}</div>
-            <div class="card-items">
-                {% for item in pedido.itens.all %}
-                    {{ item.quantidade }}x {{ item.produto.nome }}<br>
-                {% empty %}
-                    <em>Sem itens cadastrados</em>
-                {% endfor %}
-            </div>
-            <div class="badge-pix">
-                {% if pedido.pagamento.status == 'confirmado' %}
-                    ✅ {{ pedido.pagamento.metodo|default:"PIX" }} Confirmado
-                {% else %}
-                    ⏳ {{ pedido.pagamento.metodo|default:"PIX" }} · {{ pedido.pagamento.get_status_display|default:"Pendente" }}
-                {% endif %}
-            </div>
-            <div class="card-footer">
-                <span>Concluído · {{ pedido.criado_em|naturaltime }}</span>
-                <span class="card-price">R$ {{ pedido.total|intcomma }}</span>
-            </div>
-            <button class="btn-action btn-disabled" disabled>{% trans "Pedido entregue" %}</button>
-        </div>
+            {% include 'cantina/includes/_kanban_card.html' with pedido=pedido card_muted=True card_disabled=True time_prefix='Concluído' %}
         {% empty %}
         <p style="color: #999; font-size: 13px; text-align: center; margin-top: 20px;">{% trans "Nenhum histórico recente." %}</p>
         {% endfor %}

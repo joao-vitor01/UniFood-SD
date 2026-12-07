@@ -35,14 +35,6 @@ def mercadopago_configurado():
     return bool(getattr(settings, 'MERCADOPAGO_ACCESS_TOKEN', '').strip())
 
 
-def _formatar_data_mp(dt):
-    """Formata datetime no padrão ISO-8601 com milissegundos exigido pelo Mercado Pago."""
-    local_dt = timezone.localtime(dt)
-    tz_str = local_dt.strftime('%z')
-    tz_fmt = f'{tz_str[:3]}:{tz_str[3:]}' if len(tz_str) == 5 else '-03:00'
-    return local_dt.strftime('%Y-%m-%dT%H:%M:%S.000') + tz_fmt
-
-
 def _parse_data_mp(valor):
     if not valor or not isinstance(valor, str):
         return None

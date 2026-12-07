@@ -236,11 +236,10 @@ def criar_pedido_api(request):
             )
         lock_adquirido = situacao == 'adquirido'
 
+    concluido = False
     try:
         dados = ler_json(request)
         if dados is None:
-            if lock_adquirido:
-                liberar_chave(chave_idempotencia)
             return JsonResponse({'erro': 'Corpo JSON inválido.'}, status=400)
 
         cliente_id = dados.get('cliente_id')
@@ -249,8 +248,6 @@ def criar_pedido_api(request):
 
         cliente = Cliente.objects.filter(pk=cliente_id).first() if cliente_id else None
         if not cliente:
-            if lock_adquirido:
-                liberar_chave(chave_idempotencia)
             return JsonResponse(
                 {'erro': 'Cliente não encontrado.', 'codigo': 'cliente_nao_encontrado'},
                 status=404,
@@ -259,12 +256,8 @@ def criar_pedido_api(request):
         try:
             pedido = criar_pedido(cliente, itens, metodo_pagamento=metodo_pagamento)
         except EstoqueInsuficienteError as exc:
-            if lock_adquirido:
-                liberar_chave(chave_idempotencia)
             return JsonResponse({'erro': str(exc), 'codigo': 'estoque_insuficiente'}, status=409)
         except ErroPedido as exc:
-            if lock_adquirido:
-                liberar_chave(chave_idempotencia)
             return JsonResponse({'erro': str(exc), 'codigo': 'pedido_invalido'}, status=400)
 
         pedido = (
@@ -291,11 +284,12 @@ def criar_pedido_api(request):
             resposta['aviso_pagamento'] = aviso_pagamento
         if lock_adquirido:
             registrar_sucesso(chave_idempotencia, 201, resposta)
+        concluido = True
         return JsonResponse(resposta, status=201)
-    except Exception:
-        if lock_adquirido:
+    finally:
+        # Libera o lock temporário sempre que a requisição terminar sem concluir o pedido
+        if lock_adquirido and not concluido:
             liberar_chave(chave_idempotencia)
-        raise
 
 
 @require_api_key

@@ -4,7 +4,7 @@ import time
 
 import redis
 
-from handlers import formatar_mensagem_pagamento_confirmado, formatar_mensagem_status
+from formatters import formatar_mensagem_pagamento_confirmado, formatar_mensagem_status
 
 logger = logging.getLogger(__name__)
 
