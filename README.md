@@ -16,7 +16,7 @@ Sistema distribuído de gestão de pedidos, estoque e pagamentos para cantinas u
   - Acompanhamento em tempo real (`/pedidos/<id>/pagamento/`) e histórico paginado (`/meus-pedidos/`).
   - Cadastro com validação real de CPF, vínculo automático de contas criadas previamente no Telegram, e-mail HTML de boas-vindas e fluxo completo de **recuperação de senha** (`/recuperar-senha/`).
 - **Painel Operacional da Cantina (Equipe `is_staff` / `is_superuser`):**
-  - **Kanban de pedidos** (`/home/`): *Recebido → Em Preparo → Pronto → Entregue*, publicando eventos assíncronos no Redis a cada mudança de status.
+  - **Kanban de pedidos** (`/`): *Recebido → Em Preparo → Pronto → Entregue*, publicando eventos assíncronos no Redis a cada mudança de status.
   - **Gestão de catálogo** (`/produtos/`, `/categoria/nova/`, `/produto/novo/`), **Estoque Diário** com ajuste inline (`/estoque/`) e **Pagamentos** com confirmação manual para pedidos no balcão (`/pagamento/`), todos com paginação (`Paginator`) e humanização (`django.contrib.humanize`).
   - **Django Admin** (`/admin/`) customizado com `fieldsets`, inlines (`EstoqueDiarioInline`, `ItemPedidoInline`, `PagamentoInline`), filtros e busca.
 - **Internacionalização (`i18n` — PT-BR / EN):**
@@ -70,8 +70,8 @@ flowchart LR
 │   ├── views.py              # Endpoints internos (/cardapio, /clientes, /pedidos) e /health
 │   └── webhooks.py           # Webhook público do Mercado Pago com validação HMAC x-signature
 ├── services/                 # Microsserviços independentes (containers próprios, fora do processo Django)
-│   └── telegram_bot/         # Bot Telegram (api_client, sessions Redis, event_consumer, handlers, tests)
-├── templates/                # Templates globais (login, recuperação de senha e e-mail HTML de boas-vindas)
+│   └── telegram_bot/         # Bot Telegram (api_client, sessions Redis, event_consumer, formatters, handlers, tests)
+├── templates/                # Templates globais (base.html, includes/, auth_base, login, reset de senha e e-mail HTML)
 ├── locale/                   # Catálogos de tradução GNU gettext (i18n PT-BR / EN)
 ├── docker-compose.yaml       # Stack local de desenvolvimento (Web, Bot, PostgreSQL, Redis, PgAdmin)
 ├── docker-compose.prod.yaml  # Stack de produção IaaS (Caddy HTTPS, Gunicorn, Bot, PostgreSQL, Redis)
@@ -91,7 +91,7 @@ flowchart LR
 | `cantina` | `Produto` | Produto com preço validado (`>= 0.01`) vinculado a uma categoria |
 | `cantina` | `EstoqueDiario` | Saldo disponível por produto/dia (`>= 0`), decrementado atomicamente no pedido |
 | `clientes` | `Cliente` | Dados do estudante (nome, CPF único validado, e-mail, vínculo opcional com `auth.User`) |
-| `clientes` | `CanalCliente` | Vínculo multicanal (`telegram`, `web`, `whatsapp`) por `(canal, identificador)` |
+| `clientes` | `CanalCliente` | Vínculo de canais externos (`telegram`, `whatsapp`) por `(canal, identificador)` |
 | `clientes` | `Pedido` | Pedido com código de retirada (`A104`), status Kanban e timestamps |
 | `clientes` | `ItemPedido` | Itens e quantidades associados a um pedido |
 | `clientes` | `Pagamento` | Método (`PIX` / `Balcão`), status, `external_id`, `qr_code`, `qr_code_base64`, expiração e confirmação |
