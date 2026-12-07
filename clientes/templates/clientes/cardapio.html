@@ -1,4 +1,4 @@
-{% extends 'cantina/base.html' %}
+{% extends 'base.html' %}
 {% load i18n %}
 {% block title %}UniFood - {% trans "Cardápio Universitário" %}{% endblock %}
 
@@ -22,8 +22,6 @@
     </div>
     {% endif %}
 </div>
-
-{% include 'clientes/_mensagens.html' %}
 
 <!-- Listagem por Categorias -->
 <div style="display: flex; flex-direction: column; gap: 32px; margin-top: 24px;">

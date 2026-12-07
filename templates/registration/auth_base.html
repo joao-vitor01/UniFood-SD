@@ -1,9 +1,10 @@
+{% load i18n %}
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="{{ LANGUAGE_CODE|default:'pt-br' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}UniFood - Recuperação de Senha{% endblock %}</title>
+    <title>{% block title %}UniFood - {% trans "Acesso ao Sistema" %}{% endblock %}</title>
     <style>
         :root {
             --brand-orange: #d94e1e;
@@ -34,11 +35,37 @@
             background: #ffffff;
             width: 100%;
             max-width: 440px;
-            padding: 40px 32px;
+            padding: 36px 32px;
             border-radius: 12px;
             box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
             border: 1px solid #eee;
         }
+
+        .lang-row {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 12px;
+        }
+
+        .lang-switcher {
+            display: inline-flex;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .lang-btn {
+            border: none;
+            background: #fff;
+            padding: 4px 9px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+
+        .lang-btn:hover { background: #f4f5f7; color: var(--text-main); }
+        .lang-btn.active { background: #fcece5; color: var(--brand-orange); }
 
         .brand-header {
             text-align: center;
@@ -51,25 +78,11 @@
             margin-bottom: 6px;
         }
 
-        .brand-header .logo span {
-            color: var(--brand-orange);
-        }
+        .brand-header .logo span { color: var(--brand-orange); }
+        .brand-header h1 { font-size: 20px; margin-bottom: 6px; color: var(--text-main); }
+        .brand-header p { font-size: 14px; color: var(--text-muted); line-height: 1.5; }
 
-        .brand-header h1 {
-            font-size: 20px;
-            margin-bottom: 6px;
-            color: var(--text-main);
-        }
-
-        .brand-header p {
-            font-size: 14px;
-            color: var(--text-muted);
-            line-height: 1.5;
-        }
-
-        .form-group {
-            margin-bottom: 18px;
-        }
+        .form-group { margin-bottom: 16px; }
 
         label {
             display: block;
@@ -78,6 +91,24 @@
             color: #444;
             margin-bottom: 6px;
         }
+
+        .label-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .label-row label { margin-bottom: 0; }
+
+        .forgot-link {
+            font-size: 12px;
+            color: var(--brand-orange);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .forgot-link:hover { text-decoration: underline; }
 
         input[type="text"],
         input[type="email"],
@@ -93,9 +124,7 @@
 
         input[type="text"]:focus,
         input[type="email"]:focus,
-        input[type="password"]:focus {
-            border-color: var(--brand-orange);
-        }
+        input[type="password"]:focus { border-color: var(--brand-orange); }
 
         .help-text {
             font-size: 12px;
@@ -104,16 +133,14 @@
             line-height: 1.45;
         }
 
-        .help-text ul {
-            margin-top: 6px;
-            padding-left: 18px;
-        }
+        .help-text ul { margin-top: 6px; padding-left: 18px; }
 
+        .field-error,
         .field-errors {
             list-style: none;
             color: #c53030;
             font-size: 12px;
-            margin-top: 6px;
+            margin-top: 4px;
         }
 
         .btn-submit {
@@ -133,35 +160,19 @@
             margin-top: 8px;
         }
 
-        .btn-submit:hover {
-            background-color: var(--brand-orange-hover);
-        }
+        .btn-submit:hover { background-color: var(--brand-orange-hover); }
 
         .alert {
             padding: 12px 14px;
             border-radius: 8px;
             font-size: 13px;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
             line-height: 1.5;
         }
 
-        .alert-error {
-            background-color: #fdf2f2;
-            color: #c53030;
-            border: 1px solid #f8d7da;
-        }
-
-        .alert-success {
-            background-color: #def7ec;
-            color: #03543f;
-            border: 1px solid #bcf0da;
-        }
-
-        .alert-info {
-            background-color: #e1effe;
-            color: #1e429f;
-            border: 1px solid #b4c6fc;
-        }
+        .alert-error { background-color: #fdf2f2; color: #c53030; border: 1px solid #f8d7da; }
+        .alert-success { background-color: #def7ec; color: #03543f; border: 1px solid #bcf0da; }
+        .alert-info { background-color: #e1effe; color: #1e429f; border: 1px solid #b4c6fc; }
 
         .auth-footer {
             margin-top: 24px;
@@ -176,19 +187,33 @@
             color: var(--brand-orange);
             text-decoration: none;
             font-weight: 600;
+            margin-left: 4px;
         }
 
-        .auth-footer a:hover {
-            text-decoration: underline;
-        }
+        .auth-footer a:hover { text-decoration: underline; }
     </style>
+    {% block extra_styles %}{% endblock %}
 </head>
 <body>
-    <div class="auth-card">
+    <div class="auth-card {% block card_class %}{% endblock %}">
+        <div class="lang-row">
+            {% include 'includes/_seletor_idioma.html' %}
+        </div>
+
         <div class="brand-header">
             <div class="logo"><span>🍔</span> UniFood</div>
             {% block header %}{% endblock %}
         </div>
+
+        {% block messages %}
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert {% if message.level_tag == 'success' %}alert-success{% elif message.level_tag == 'error' %}alert-error{% else %}alert-info{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endblock %}
 
         {% block content %}{% endblock %}
 

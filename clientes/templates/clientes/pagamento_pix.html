@@ -1,4 +1,4 @@
-{% extends 'cantina/base.html' %}
+{% extends 'base.html' %}
 {% load humanize %}
 {% block title %}UniFood - Pagamento do Pedido {{ pedido.codigo_retirada }}{% endblock %}
 {% block cardapio_active %}{% endblock %}
@@ -9,8 +9,6 @@
     <h1>Pedido {{ pedido.codigo_retirada }}</h1>
     <p>Acompanhe o pagamento e apresente o código de retirada no balcão.</p>
 </div>
-
-{% include 'clientes/_mensagens.html' %}
 
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; max-width: 920px;">
     <!-- Painel principal do pagamento -->

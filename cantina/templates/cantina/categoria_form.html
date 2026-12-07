@@ -1,23 +1,8 @@
-{% extends 'cantina/base.html' %}
+{% extends 'base.html' %}
 {% block title %}Cadastrar Categoria - UniFood{% endblock %}
 {% block home_active %}{% endblock %}
 {% block products_active %}active{% endblock %}
-{% block extra_styles %}
-<style>
-    .category-form { max-width: 640px; padding: 24px; }
-    .category-form p { margin-bottom: 20px; }
-    .category-form label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
-    .category-form input { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; color: var(--text-main); }
-    .category-form input:focus-visible { outline: 2px solid var(--brand-orange); outline-offset: 2px; }
-    .category-form .btn-action { width: auto; }
-    .back-link { display: inline-block; color: var(--brand-orange); margin-bottom: 20px; }
-    .messages, .errorlist { list-style: none; margin-bottom: 16px; }
-    .messages li { padding: 12px; border-radius: 6px; margin-bottom: 8px; }
-    .messages .success { background: var(--badge-green-bg); color: var(--badge-green-text); }
-    .messages .error { background: #fcece5; color: #9b3010; }
-    .errorlist { color: #9b3010; font-size: 14px; }
-</style>
-{% endblock %}
+
 {% block content %}
 <a class="back-link" href="{% url 'produtos' %}">← Voltar para Produtos e Categorias</a>
 <div class="page-header">
@@ -25,14 +10,7 @@
     <h1>Cadastrar Nova Categoria</h1>
     <p>Adicione uma categoria ao cardápio da cantina.</p>
 </div>
-<div class="card category-form">
-    {% if messages %}
-    <ul class="messages" role="status">
-        {% for message in messages %}
-        <li class="{{ message.tags }}">{{ message }}</li>
-        {% endfor %}
-    </ul>
-    {% endif %}
+<div class="card form-card">
     <form method="post" action="">
         {% csrf_token %}
         {{ form.as_p }}

@@ -1,4 +1,4 @@
-{% extends 'cantina/base.html' %}
+{% extends 'base.html' %}
 {% load humanize i18n %}
 {% block title %}UniFood - {% trans "Meus Pedidos" %}{% endblock %}
 {% block cardapio_active %}{% endblock %}
@@ -10,8 +10,6 @@
     <h1>{% trans "Meus pedidos" %}</h1>
     <p>{% trans "Confira o histórico, o código de retirada e o status de pagamento dos seus pedidos." %}</p>
 </div>
-
-{% include 'clientes/_mensagens.html' %}
 
 {% if pedidos %}
 <div style="background: #fff; border: 1px solid #eee; border-radius: 10px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05); overflow: hidden; max-width: 960px;">
@@ -64,7 +62,7 @@
     </div>
     {% endfor %}
 
-    {% include 'cantina/includes/paginacao.html' %}
+    {% include 'includes/_paginacao.html' %}
 </div>
 {% else %}
 <div style="background: #fff; border: 1px dashed #ccc; border-radius: 10px; padding: 40px 20px; text-align: center; max-width: 720px;">

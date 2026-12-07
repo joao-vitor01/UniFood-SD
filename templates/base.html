@@ -14,13 +14,13 @@
             --text-muted: #777;
             --bg-body: #f8f9fc;
             --bg-sidebar: #ffffff;
-            
+
             /* Cores das Colunas Kanban */
             --bg-recebido: #fdf5ef;
             --bg-preparo: #fef7e3;
             --bg-pronto: #eef8f1;
             --bg-entregue: #f4f5f7;
-            
+
             /* Cores dos Botões e Badges */
             --btn-green: #257845;
             --btn-green-hover: #1b5c34;
@@ -37,16 +37,16 @@
         .logo span { color: var(--brand-orange); }
         .campus-info { background: #f4f5f7; padding: 10px; border-radius: 8px; margin-bottom: 20px; font-size: 13px; }
         .campus-info strong { display: block; font-size: 14px; }
-        
+
         .menu-item { padding: 12px 15px; border-radius: 8px; text-decoration: none; color: var(--text-muted); font-weight: 500; margin-bottom: 5px; display: block; transition: 0.15s; }
         .menu-item.active { background-color: #fcece5; color: var(--brand-orange); font-weight: 600; }
         .menu-item:hover:not(.active) { background-color: #f4f5f7; }
-        
+
         .status-cantina { margin-top: auto; background: var(--badge-green-bg); color: var(--badge-green-text); padding: 10px; border-radius: 8px; text-align: center; font-size: 14px; font-weight: bold; }
 
         /* --- MAIN CONTENT --- */
         .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-        
+
         /* Topbar */
         .topbar { background: #fff; padding: 15px 30px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
         .breadcrumb { color: var(--text-muted); font-size: 14px; }
@@ -61,10 +61,84 @@
         .page-header h1 { font-size: 28px; margin: 5px 0; }
         .page-header p { color: var(--text-muted); font-size: 14px; }
 
+        /* Toolbar e Tabelas Compartilhadas (Estoque, Pagamentos, Produtos) */
+        .page-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .page-toolbar .page-header { margin-bottom: 0; }
+        .toolbar-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+        .data-card {
+            background: #fff;
+            border: 1px solid #eee;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            margin-bottom: 24px;
+        }
+        .data-card-header { padding: 18px 20px 12px; border-bottom: 1px solid #eee; }
+        .data-card-header h2 { font-size: 16px; }
+        .data-table-wrap { overflow-x: auto; }
+        .data-table { width: 100%; border-collapse: collapse; text-align: left; }
+        .data-table th {
+            background: #fafafa;
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: .04em;
+            padding: 15px 20px;
+            text-transform: uppercase;
+            border-bottom: 1px solid #eee;
+        }
+        .data-table td {
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+            padding: 16px 20px;
+        }
+        .data-table tr:last-child td { border-bottom: 0; }
+        .data-empty { color: var(--text-muted); padding: 48px 20px; text-align: center; }
+        .data-empty strong { color: var(--text-main); display: block; font-size: 16px; margin-bottom: 6px; }
+
+        /* Formulários Operacionais (Categoria / Produto) */
+        .form-card { max-width: 640px; padding: 24px; }
+        .form-card p { margin-bottom: 18px; }
+        .form-card label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+        .form-card input,
+        .form-card select,
+        .form-card .form-input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 15px;
+            color: var(--text-main);
+            background: #fff;
+        }
+        .form-card input:focus-visible,
+        .form-card select:focus-visible,
+        .form-card .form-input:focus-visible { outline: 2px solid var(--brand-orange); outline-offset: 2px; }
+        .form-card .btn-action { width: auto; }
+        .back-link { display: inline-block; color: var(--brand-orange); margin-bottom: 20px; text-decoration: none; font-weight: 600; }
+        .back-link:hover { text-decoration: underline; }
+        .errorlist { list-style: none; color: #9b3010; font-size: 13px; margin-bottom: 10px; }
+
+        /* Mensagens Flash (includes/_mensagens.html) */
+        .flash-messages { list-style: none; margin: 0 0 18px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+        .flash-message { padding: 10px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; border: 1px solid; }
+        .flash-success { background: #e2f4e8; color: #257845; border-color: #b7e1c6; }
+        .flash-error { background: #fdecea; color: #c53030; border-color: #f5c2c0; }
+        .flash-warning { background: #fff3e0; color: #e65100; border-color: #ffe0b2; }
+        .flash-info { background: #eef4ff; color: #2b5fb3; border-color: #c9dcfa; }
+
         /* Kanban Board */
         .kanban-board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; height: calc(100% - 100px); }
         .kanban-col { border-radius: 12px; padding: 15px; display: flex; flex-direction: column; overflow-y: auto; }
-        
+
         /* Cores das Colunas */
         .col-recebido { background-color: var(--bg-recebido); }
         .col-preparo { background-color: var(--bg-preparo); }
@@ -82,7 +156,7 @@
         .card-client { font-weight: 600; font-size: 14px; margin-bottom: 5px; }
         .card-items { font-size: 13px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.4; }
         .badge-pix { display: inline-block; background: var(--badge-green-bg); color: var(--badge-green-text); padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-bottom: 15px; }
-        
+
         .card-footer { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted); margin-bottom: 15px; }
         .card-price { font-weight: bold; color: var(--text-main); font-size: 14px; }
 
@@ -92,6 +166,8 @@
         .btn-orange:hover { background-color: var(--brand-orange-hover); }
         .btn-green { background-color: var(--btn-green); }
         .btn-green:hover { background-color: var(--btn-green-hover); }
+        .btn-dark { background-color: #333; }
+        .btn-dark:hover { background-color: #1f1f1f; }
         .btn-disabled { background-color: #f4f5f7; color: #999; cursor: not-allowed; border: 1px solid #ddd; }
 
         /* Paginação */
@@ -151,6 +227,11 @@
         }
         .lang-btn:hover { background: #f4f5f7; color: var(--text-main); }
         .lang-btn.active { background: #fcece5; color: var(--brand-orange); }
+
+        @media (max-width: 640px) {
+            .page-toolbar { align-items: flex-start; flex-direction: column; }
+            .data-table th, .data-table td { padding: 13px 14px; }
+        }
     </style>
     {% block extra_styles %}{% endblock %}
 </head>
@@ -165,7 +246,7 @@
             <strong>{% trans "Cantina Central" %}</strong>
             {% trans "Campus Universitário" %}
         </div>
-        
+
         <nav>
             {% if user.is_staff or user.is_superuser %}
                 <!-- Menu para Funcionários e Administradores -->
@@ -199,12 +280,7 @@
             </div>
 
             <div class="user-info">
-                <form method="post" action="{% url 'set_language' %}" class="lang-switcher" aria-label="{% trans 'Idioma' %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <button type="submit" name="language" value="pt-br" class="lang-btn {% if LANGUAGE_CODE|slice:':2' == 'pt' %}active{% endif %}">PT</button>
-                    <button type="submit" name="language" value="en" class="lang-btn {% if LANGUAGE_CODE|slice:':2' == 'en' %}active{% endif %}">EN</button>
-                </form>
+                {% include 'includes/_seletor_idioma.html' %}
 
                 <span>{% now "D, d M Y" %}</span>
                 {% if user.is_authenticated %}
@@ -233,6 +309,9 @@
         </header>
 
         <section class="workspace">
+            {% block messages %}
+                {% include 'includes/_mensagens.html' %}
+            {% endblock %}
             {% block content %}{% endblock %}
         </section>
     </main>

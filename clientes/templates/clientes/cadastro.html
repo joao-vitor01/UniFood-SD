@@ -1,236 +1,78 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UniFood - Cadastro de Estudante</title>
-    <style>
-        :root {
-            --brand-orange: #d94e1e;
-            --brand-orange-hover: #b83d15;
-            --text-main: #333;
-            --text-muted: #777;
-            --bg-body: #f8f9fc;
-        }
+{% extends 'registration/auth_base.html' %}
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Segoe UI', Arial, sans-serif;
-        }
+{% block title %}UniFood - Cadastro de Estudante{% endblock %}
 
-        body {
-            background-color: var(--bg-body);
-            color: var(--text-main);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            padding: 30px 20px;
-        }
+{% block header %}
+    <p>Crie sua conta para pedir pelo cardápio</p>
+{% endblock %}
 
-        .auth-card {
-            background: #ffffff;
-            width: 100%;
-            max-width: 460px;
-            padding: 36px 32px;
-            border-radius: 12px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
-            border: 1px solid #eee;
-        }
-
-        .brand-header {
-            text-align: center;
-            margin-bottom: 24px;
-        }
-
-        .brand-header .logo {
-            font-size: 28px;
-            font-weight: 800;
-            margin-bottom: 6px;
-        }
-
-        .brand-header .logo span {
-            color: var(--brand-orange);
-        }
-
-        .brand-header p {
-            font-size: 14px;
-            color: var(--text-muted);
-        }
-
-        .form-group {
-            margin-bottom: 16px;
-        }
-
-        label {
-            display: block;
-            font-size: 13px;
-            font-weight: 600;
-            color: #444;
-            margin-bottom: 6px;
-        }
-
-        input[type="text"],
-        input[type="email"],
-        input[type="password"] {
-            width: 100%;
-            padding: 11px 13px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            font-size: 14px;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-
-        input[type="text"]:focus,
-        input[type="email"]:focus,
-        input[type="password"]:focus {
-            border-color: var(--brand-orange);
-        }
-
-        .field-error {
-            color: #c53030;
-            font-size: 12px;
-            margin-top: 4px;
-        }
-
-        .btn-submit {
-            width: 100%;
-            padding: 13px;
-            background-color: var(--brand-orange);
-            color: #ffffff;
-            border: none;
-            border-radius: 8px;
-            font-size: 15px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background-color 0.2s;
-            margin-top: 10px;
-        }
-
-        .btn-submit:hover {
-            background-color: var(--brand-orange-hover);
-        }
-
-        .alert-error {
-            background-color: #fdf2f2;
-            color: #c53030;
-            border: 1px solid #f8d7da;
-            padding: 12px;
-            border-radius: 8px;
-            font-size: 13px;
-            margin-bottom: 18px;
-            line-height: 1.4;
-        }
-
-        .auth-footer {
-            margin-top: 20px;
-            padding-top: 16px;
-            border-top: 1px solid #f0f0f0;
-            text-align: center;
-            font-size: 13px;
-            color: var(--text-muted);
-        }
-
-        .auth-footer a {
-            color: var(--brand-orange);
-            text-decoration: none;
-            font-weight: 600;
-            margin-left: 4px;
-        }
-
-        .auth-footer a:hover {
-            text-decoration: underline;
-        }
-    </style>
-</head>
-<body>
-
-    <div class="auth-card">
-        <div class="brand-header">
-            <div class="logo">
-                <span>🍔</span> UniFood
-            </div>
-            <p>Crie sua conta para pedir pelo cardápio</p>
-        </div>
-
-        {% if form.non_field_errors %}
-            <div class="alert-error">
-                {% for error in form.non_field_errors %}
-                    <p>{{ error }}</p>
-                {% endfor %}
-            </div>
-        {% endif %}
-
-        {% if messages %}
-            {% for message in messages %}
-                <div class="alert-error">
-                    {{ message }}
-                </div>
+{% block content %}
+    {% if form.non_field_errors %}
+        <div class="alert alert-error">
+            {% for error in form.non_field_errors %}
+                <p>{{ error }}</p>
             {% endfor %}
-        {% endif %}
-
-        <form method="post">
-            {% csrf_token %}
-
-            <div class="form-group">
-                <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
-                {{ form.username }}
-                {% if form.username.errors %}
-                    <div class="field-error">{{ form.username.errors.0 }}</div>
-                {% endif %}
-            </div>
-
-            <div class="form-group">
-                <label for="{{ form.nome.id_for_label }}">Nome Completo</label>
-                {{ form.nome }}
-                {% if form.nome.errors %}
-                    <div class="field-error">{{ form.nome.errors.0 }}</div>
-                {% endif %}
-            </div>
-
-            <div class="form-group">
-                <label for="{{ form.cpf.id_for_label }}">CPF (apenas números)</label>
-                {{ form.cpf }}
-                {% if form.cpf.errors %}
-                    <div class="field-error">{{ form.cpf.errors.0 }}</div>
-                {% endif %}
-            </div>
-
-            <div class="form-group">
-                <label for="{{ form.email.id_for_label }}">E-mail Acadêmico</label>
-                {{ form.email }}
-                {% if form.email.errors %}
-                    <div class="field-error">{{ form.email.errors.0 }}</div>
-                {% endif %}
-            </div>
-
-            <div class="form-group">
-                <label for="{{ form.senha.id_for_label }}">{{ form.senha.label }}</label>
-                {{ form.senha }}
-                {% if form.senha.errors %}
-                    <div class="field-error">{{ form.senha.errors.0 }}</div>
-                {% endif %}
-            </div>
-
-            <div class="form-group">
-                <label for="{{ form.confirmar_senha.id_for_label }}">{{ form.confirmar_senha.label }}</label>
-                {{ form.confirmar_senha }}
-                {% if form.confirmar_senha.errors %}
-                    <div class="field-error">{{ form.confirmar_senha.errors.0 }}</div>
-                {% endif %}
-            </div>
-
-            <button type="submit" class="btn-submit">Finalizar Cadastro</button>
-        </form>
-
-        <div class="auth-footer">
-            Já possui uma conta?
-            <a href="{% url 'login' %}">Fazer login</a>
         </div>
-    </div>
+    {% endif %}
 
-</body>
-</html>
+    <form method="post">
+        {% csrf_token %}
+
+        <div class="form-group">
+            <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+            {{ form.username }}
+            {% if form.username.errors %}
+                <div class="field-error">{{ form.username.errors.0 }}</div>
+            {% endif %}
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.nome.id_for_label }}">Nome Completo</label>
+            {{ form.nome }}
+            {% if form.nome.errors %}
+                <div class="field-error">{{ form.nome.errors.0 }}</div>
+            {% endif %}
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.cpf.id_for_label }}">CPF (apenas números)</label>
+            {{ form.cpf }}
+            {% if form.cpf.errors %}
+                <div class="field-error">{{ form.cpf.errors.0 }}</div>
+            {% endif %}
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.email.id_for_label }}">E-mail Acadêmico</label>
+            {{ form.email }}
+            {% if form.email.errors %}
+                <div class="field-error">{{ form.email.errors.0 }}</div>
+            {% endif %}
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.senha.id_for_label }}">{{ form.senha.label }}</label>
+            {{ form.senha }}
+            {% if form.senha.errors %}
+                <div class="field-error">{{ form.senha.errors.0 }}</div>
+            {% endif %}
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.confirmar_senha.id_for_label }}">{{ form.confirmar_senha.label }}</label>
+            {{ form.confirmar_senha }}
+            {% if form.confirmar_senha.errors %}
+                <div class="field-error">{{ form.confirmar_senha.errors.0 }}</div>
+            {% endif %}
+        </div>
+
+        <button type="submit" class="btn-submit">Finalizar Cadastro</button>
+    </form>
+{% endblock %}
+
+{% block footer %}
+    <div class="auth-footer">
+        Já possui uma conta?
+        <a href="{% url 'login' %}">Fazer login</a>
+    </div>
+{% endblock %}

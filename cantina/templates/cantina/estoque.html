@@ -1,4 +1,4 @@
-{% extends 'cantina/base.html' %}
+{% extends 'base.html' %}
 {% load humanize i18n %}
 
 {% block title %}{% trans "Estoque Diário" %} - UniFood{% endblock %}
@@ -7,54 +7,6 @@
 
 {% block extra_styles %}
 <style>
-    .stock-toolbar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 16px;
-        margin-bottom: 20px;
-    }
-
-    .stock-note {
-        color: var(--text-muted);
-        font-size: 14px;
-        margin-top: 6px;
-    }
-
-    .stock-card {
-        background: #fff;
-        border: 1px solid #eee;
-        border-radius: 10px;
-        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
-        overflow: hidden;
-    }
-
-    .stock-table-wrap { overflow-x: auto; }
-
-    .stock-table {
-        width: 100%;
-        border-collapse: collapse;
-        text-align: left;
-    }
-
-    .stock-table th {
-        background: #fafafa;
-        color: var(--text-muted);
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: .04em;
-        padding: 15px 20px;
-        text-transform: uppercase;
-        border-bottom: 1px solid #eee;
-    }
-
-    .stock-table td {
-        border-bottom: 1px solid #eee;
-        font-size: 14px;
-        padding: 16px 20px;
-    }
-
-    .stock-table tr:last-child td { border-bottom: 0; }
     .stock-product { font-weight: 600; }
     .stock-category { color: var(--text-muted); }
 
@@ -68,36 +20,10 @@
         font-weight: 700;
         text-align: center;
     }
+    .stock-quantity.low { background: #fff4d6; color: #8a5b00; }
+    .stock-quantity.empty { background: #fcece5; color: #9b3010; }
 
-    .stock-quantity.low {
-        background: #fff4d6;
-        color: #8a5b00;
-    }
-
-    .stock-quantity.empty {
-        background: #fcece5;
-        color: #9b3010;
-    }
-
-    .stock-empty {
-        color: var(--text-muted);
-        padding: 48px 20px;
-        text-align: center;
-    }
-
-    .stock-empty strong {
-        color: var(--text-main);
-        display: block;
-        font-size: 16px;
-        margin-bottom: 6px;
-    }
-
-    .stock-edit-form {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-    }
-
+    .stock-edit-form { display: inline-flex; align-items: center; gap: 8px; }
     .stock-edit-input {
         width: 82px;
         padding: 6px 8px;
@@ -105,7 +31,6 @@
         border-radius: 6px;
         font-size: 13px;
     }
-
     .stock-edit-btn {
         padding: 6px 12px;
         border: none;
@@ -116,36 +41,26 @@
         font-weight: 600;
         cursor: pointer;
     }
-
-    .stock-edit-btn:hover {
-        background: var(--brand-orange-hover);
-    }
-
-    @media (max-width: 640px) {
-        .stock-toolbar { align-items: flex-start; flex-direction: column; }
-        .stock-table th, .stock-table td { padding: 13px 14px; }
-    }
+    .stock-edit-btn:hover { background: var(--brand-orange-hover); }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="stock-toolbar">
-    <div class="page-header" style="margin-bottom: 0;">
+<div class="page-toolbar">
+    <div class="page-header">
         <span class="page-title">{% trans "Controle da cantina" %}</span>
         <h1>{% trans "Estoque Diário" %}</h1>
-        <p class="stock-note">{% trans "Acompanhe e ajuste as quantidades disponíveis de cada produto." %}</p>
+        <p>{% trans "Acompanhe e ajuste as quantidades disponíveis de cada produto." %}</p>
     </div>
     <a href="{% url 'produtos' %}" class="btn-action btn-orange" style="width: auto; text-decoration: none;">
         {% trans "Ver produtos" %}
     </a>
 </div>
 
-{% include 'clientes/_mensagens.html' %}
-
-<section class="stock-card" aria-label="Itens do estoque diário">
+<section class="data-card" aria-label="Itens do estoque diário">
     {% if estoque_diario %}
-    <div class="stock-table-wrap">
-        <table class="stock-table">
+    <div class="data-table-wrap">
+        <table class="data-table">
             <thead>
                 <tr>
                     <th scope="col">Produto</th>
@@ -182,9 +97,9 @@
             </tbody>
         </table>
     </div>
-    {% include 'cantina/includes/paginacao.html' %}
+    {% include 'includes/_paginacao.html' %}
     {% else %}
-    <div class="stock-empty">
+    <div class="data-empty">
         <strong>Nenhum registro de estoque encontrado</strong>
         Os registros de estoque aparecerão aqui quando forem cadastrados.
     </div>
