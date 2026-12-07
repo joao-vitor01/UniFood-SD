@@ -1,14 +1,5 @@
-import re
-
 from django import forms
-from .models import Cliente
-
-
-def normalizar_cpf_formatado(valor):
-    digitos = re.sub(r'[^0-9]', '', str(valor or ''))
-    if len(digitos) == 11:
-        return f'{digitos[:3]}.{digitos[3:6]}.{digitos[6:9]}-{digitos[9:]}'
-    return (valor or '').strip()
+from .models import Cliente, formatar_cpf
 
 
 class CadastroClienteForm(forms.ModelForm):
@@ -21,7 +12,7 @@ class CadastroClienteForm(forms.ModelForm):
         fields = ['nome', 'cpf', 'email']
 
     def clean_cpf(self):
-        return normalizar_cpf_formatado(self.cleaned_data.get('cpf'))
+        return formatar_cpf(self.cleaned_data.get('cpf'))
 
     def clean(self):
         cleaned_data = super().clean()

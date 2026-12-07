@@ -9,13 +9,13 @@ logger = logging.getLogger(__name__)
 REDIS_TIMEOUT_SECONDS = 2
 
 
-def montar_evento_status_pedido(pedido):
+def _montar_evento_base(pedido, nome_evento):
     canais = [
         {'canal': item.canal, 'identificador': item.identificador}
         for item in pedido.cliente.canais.all()
     ]
     return {
-        'evento': 'pedido.status_alterado',
+        'evento': nome_evento,
         'pedido_id': pedido.id,
         'codigo_retirada': pedido.codigo_retirada,
         'status': pedido.status,
@@ -23,6 +23,10 @@ def montar_evento_status_pedido(pedido):
         'total': f'{pedido.total:.2f}',
         'canais': canais,
     }
+
+
+def montar_evento_status_pedido(pedido):
+    return _montar_evento_base(pedido, 'pedido.status_alterado')
 
 
 def publicar_evento(payload):
@@ -46,21 +50,10 @@ def publicar_evento(payload):
 
 
 def montar_evento_pagamento_confirmado(pedido):
-    canais = [
-        {'canal': item.canal, 'identificador': item.identificador}
-        for item in pedido.cliente.canais.all()
-    ]
+    payload = _montar_evento_base(pedido, 'pagamento.confirmado')
     pagamento = getattr(pedido, 'pagamento', None)
-    return {
-        'evento': 'pagamento.confirmado',
-        'pedido_id': pedido.id,
-        'codigo_retirada': pedido.codigo_retirada,
-        'status': pedido.status,
-        'status_label': pedido.get_status_display(),
-        'metodo': pagamento.metodo if pagamento else 'PIX',
-        'total': f'{pedido.total:.2f}',
-        'canais': canais,
-    }
+    payload['metodo'] = pagamento.metodo if pagamento else 'PIX'
+    return payload
 
 
 def publicar_evento_status_pedido(pedido):

@@ -5,6 +5,14 @@ from django.core.exceptions import ValidationError
 from cantina.models import Produto
 from django.contrib.auth.models import User
 
+def formatar_cpf(valor):
+    """Formata um CPF de 11 dígitos como 000.000.000-00 (mantém entrada limpa se incompleto)."""
+    digitos = re.sub(r'[^0-9]', '', str(valor or ''))
+    if len(digitos) == 11:
+        return f'{digitos[:3]}.{digitos[3:6]}.{digitos[6:9]}-{digitos[9:]}'
+    return (str(valor) if valor is not None else '').strip()
+
+
 def validar_cpf(valor):
     cpf = re.sub(r'[^0-9]', '', str(valor))
     

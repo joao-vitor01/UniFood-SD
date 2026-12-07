@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from cantina.models import Produto
-from clientes.models import Cliente, Pedido
+from clientes.models import Cliente, Pedido, formatar_cpf
 from clientes.services import (
     ErroMercadoPago,
     ErroPedido,
@@ -33,7 +33,7 @@ from .carrinho import (
     obter_carrinho,
     salvar_carrinho,
 )
-from .forms import CadastroClienteForm, normalizar_cpf_formatado
+from .forms import CadastroClienteForm
 
 logger = logging.getLogger(__name__)
 PEDIDOS_POR_PAGINA = 10
@@ -74,7 +74,7 @@ def _buscar_cliente_sem_login_web(cpf_bruto):
     digitos = re.sub(r'[^0-9]', '', str(cpf_bruto or ''))
     if len(digitos) != 11:
         return None
-    formatado = normalizar_cpf_formatado(digitos)
+    formatado = formatar_cpf(digitos)
     return Cliente.objects.filter(cpf__in=[digitos, formatado], user__isnull=True).first()
 
 

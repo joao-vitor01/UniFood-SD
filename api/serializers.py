@@ -1,7 +1,7 @@
 import json
 import re
 
-from clientes.models import CanalCliente, validar_cpf
+from clientes.models import CanalCliente, formatar_cpf, validar_cpf
 
 
 # --- Leitura e validação de payloads da API ---
@@ -19,8 +19,7 @@ def normalizar_cpf(valor):
     """Extrai dígitos, valida os dígitos verificadores e devolve (somente_digitos, formatado)."""
     digitos = re.sub(r'[^0-9]', '', str(valor or ''))
     validar_cpf(digitos)
-    formatado = f'{digitos[:3]}.{digitos[3:6]}.{digitos[6:9]}-{digitos[9:]}'
-    return digitos, formatado
+    return digitos, formatar_cpf(digitos)
 
 
 def canal_valido(canal):
