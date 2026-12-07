@@ -7,6 +7,7 @@ import config
 from api_client import UnifoodApiClient
 from event_consumer import EventConsumer
 from handlers import BotHandlers
+from sessions import InMemorySessionStore, RedisSessionStore
 from telegram_client import TelegramClient
 
 logging.basicConfig(
@@ -36,7 +37,22 @@ def main():
     logger.info('Bot @%s autenticado (API Core: %s).', bot_username, config.UNIFOOD_API_URL)
 
     api = UnifoodApiClient(config.UNIFOOD_API_URL, config.UNIFOOD_API_KEY)
-    handlers = BotHandlers(api, tg)
+    if config.REDIS_URL:
+        session_store = RedisSessionStore(
+            redis_url=config.REDIS_URL,
+            ttl_seconds=config.BOT_SESSION_TTL,
+            key_prefix=config.REDIS_SESSION_PREFIX,
+        )
+        logger.info(
+            'Sessões do bot configuradas no Redis (prefixo=%s, TTL=%ss).',
+            config.REDIS_SESSION_PREFIX,
+            config.BOT_SESSION_TTL,
+        )
+    else:
+        session_store = InMemorySessionStore()
+        logger.warning('REDIS_URL não configurado; usando sessões do bot em memória.')
+
+    handlers = BotHandlers(api, tg, session_store=session_store)
     stop_event = threading.Event()
 
     def _handle_signal(_signum, _frame):
