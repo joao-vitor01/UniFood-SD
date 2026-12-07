@@ -54,6 +54,7 @@ services:
       - UNIFOOD_API_KEY=${UNIFOOD_API_KEY:-unifood-dev-api-key}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - REDIS_EVENT_QUEUE=${REDIS_EVENT_QUEUE:-unifood:eventos:pedidos}
+      - IDEMPOTENCY_TTL_SECONDS=${IDEMPOTENCY_TTL_SECONDS:-600}
       - EMAIL_BACKEND=${EMAIL_BACKEND:-}
       - EMAIL_HOST=${EMAIL_HOST:-}
       - EMAIL_PORT=${EMAIL_PORT:-587}
@@ -81,6 +82,8 @@ services:
       - UNIFOOD_API_KEY=${UNIFOOD_API_KEY:-unifood-dev-api-key}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - REDIS_EVENT_QUEUE=${REDIS_EVENT_QUEUE:-unifood:eventos:pedidos}
+      - REDIS_SESSION_PREFIX=${REDIS_SESSION_PREFIX:-unifood:bot:sessao}
+      - BOT_SESSION_TTL=${BOT_SESSION_TTL:-7200}
 
 volumes:
   postgres_dev_data:
