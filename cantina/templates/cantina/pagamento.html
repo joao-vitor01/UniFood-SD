@@ -1,4 +1,4 @@
-{% extends 'cantina/base.html' %}
+{% extends 'base.html' %}
 {% load humanize i18n %}
 
 {% block title %}{% trans "Pagamentos" %} - UniFood{% endblock %}
@@ -7,54 +7,6 @@
 
 {% block extra_styles %}
 <style>
-    .payment-toolbar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 16px;
-        margin-bottom: 20px;
-    }
-
-    .payment-note {
-        color: var(--text-muted);
-        font-size: 14px;
-        margin-top: 6px;
-    }
-
-    .payment-card {
-        background: #fff;
-        border: 1px solid #eee;
-        border-radius: 10px;
-        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
-        overflow: hidden;
-    }
-
-    .payment-table-wrap { overflow-x: auto; }
-
-    .payment-table {
-        width: 100%;
-        border-collapse: collapse;
-        text-align: left;
-    }
-
-    .payment-table th {
-        background: #fafafa;
-        color: var(--text-muted);
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: .04em;
-        padding: 15px 20px;
-        text-transform: uppercase;
-        border-bottom: 1px solid #eee;
-    }
-
-    .payment-table td {
-        border-bottom: 1px solid #eee;
-        font-size: 14px;
-        padding: 16px 20px;
-    }
-
-    .payment-table tr:last-child td { border-bottom: 0; }
     .payment-order { font-weight: 700; }
     .payment-client { color: var(--text-muted); }
 
@@ -77,29 +29,8 @@
         font-size: 12px;
         font-weight: 700;
     }
-
-    .payment-status.approved {
-        background: #e2f4e8;
-        color: #257845;
-    }
-
-    .payment-status.rejected {
-        background: #fcece5;
-        color: #9b3010;
-    }
-
-    .payment-empty {
-        color: var(--text-muted);
-        padding: 48px 20px;
-        text-align: center;
-    }
-
-    .payment-empty strong {
-        color: var(--text-main);
-        display: block;
-        font-size: 16px;
-        margin-bottom: 6px;
-    }
+    .payment-status.approved { background: #e2f4e8; color: #257845; }
+    .payment-status.rejected { background: #fcece5; color: #9b3010; }
 
     .btn-confirm-pay {
         padding: 6px 12px;
@@ -111,33 +42,23 @@
         font-weight: 600;
         cursor: pointer;
     }
-
-    .btn-confirm-pay:hover {
-        background: #1b5c34;
-    }
-
-    @media (max-width: 640px) {
-        .payment-toolbar { align-items: flex-start; flex-direction: column; }
-        .payment-table th, .payment-table td { padding: 13px 14px; }
-    }
+    .btn-confirm-pay:hover { background: #1b5c34; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="payment-toolbar">
-    <div class="page-header" style="margin-bottom: 0;">
+<div class="page-toolbar">
+    <div class="page-header">
         <span class="page-title">{% trans "Controle financeiro" %}</span>
         <h1>{% trans "Pagamentos" %}</h1>
-        <p class="payment-note">{% trans "Consulte o método e o status dos pagamentos dos pedidos." %}</p>
+        <p>{% trans "Consulte o método e o status dos pagamentos dos pedidos." %}</p>
     </div>
 </div>
 
-{% include 'clientes/_mensagens.html' %}
-
-<section class="payment-card" aria-label="Lista de pagamentos">
+<section class="data-card" aria-label="Lista de pagamentos">
     {% if pagamento %}
-    <div class="payment-table-wrap">
-        <table class="payment-table">
+    <div class="data-table-wrap">
+        <table class="data-table">
             <thead>
                 <tr>
                     <th scope="col">Pedido</th>
@@ -185,9 +106,9 @@
             </tbody>
         </table>
     </div>
-    {% include 'cantina/includes/paginacao.html' %}
+    {% include 'includes/_paginacao.html' %}
     {% else %}
-    <div class="payment-empty">
+    <div class="data-empty">
         <strong>Nenhum pagamento encontrado</strong>
         Os pagamentos cadastrados aparecerão aqui.
     </div>

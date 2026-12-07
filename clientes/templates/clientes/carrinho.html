@@ -1,4 +1,4 @@
-{% extends 'cantina/base.html' %}
+{% extends 'base.html' %}
 {% load i18n %}
 {% block title %}UniFood - {% trans "Meu Carrinho" %}{% endblock %}
 {% block cardapio_active %}{% endblock %}
@@ -10,8 +10,6 @@
     <h1>{% trans "Meu carrinho" %}</h1>
     <p>{% trans "Confira os itens antes de finalizar." %}</p>
 </div>
-
-{% include 'clientes/_mensagens.html' %}
 
 {% if itens %}
 <div style="background: white; border: 1px solid #e0e0e0; border-radius: 10px; overflow: hidden; max-width: 820px;">

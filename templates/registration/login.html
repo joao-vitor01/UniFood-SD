@@ -1,0 +1,45 @@
+{% extends 'registration/auth_base.html' %}
+{% load i18n %}
+
+{% block title %}UniFood - {% trans "Acesso ao Sistema" %}{% endblock %}
+
+{% block header %}
+    <p>{% trans "Acesse com suas credenciais de usuário" %}</p>
+{% endblock %}
+
+{% block content %}
+    {% if form.errors %}
+        <div class="alert alert-error">
+            {% trans "Usuário ou senha incorretos. Verifique os dados digitados e tente novamente." %}
+        </div>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        {% if request.GET.next %}
+            <input type="hidden" name="next" value="{{ request.GET.next }}">
+        {% endif %}
+
+        <div class="form-group">
+            <label for="id_username">{% trans "Usuário" %}</label>
+            <input type="text" name="username" autofocus required id="id_username" placeholder="{% trans 'Digite seu usuário' %}">
+        </div>
+
+        <div class="form-group">
+            <div class="label-row">
+                <label for="id_password">{% trans "Senha" %}</label>
+                <a href="{% url 'password_reset' %}" class="forgot-link">{% trans "Esqueci minha senha" %}</a>
+            </div>
+            <input type="password" name="password" required id="id_password" placeholder="{% trans 'Digite sua senha' %}">
+        </div>
+
+        <button type="submit" class="btn-submit">{% trans "Entrar no UniFood" %}</button>
+    </form>
+{% endblock %}
+
+{% block footer %}
+    <div class="auth-footer">
+        {% trans "É estudante e ainda não tem cadastro?" %}
+        <a href="{% url 'cadastrar_cliente' %}">{% trans "Criar conta" %}</a>
+    </div>
+{% endblock %}

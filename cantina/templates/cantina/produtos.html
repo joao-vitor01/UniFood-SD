@@ -1,4 +1,4 @@
-{% extends 'cantina/base.html' %}
+{% extends 'base.html' %}
 {% load humanize i18n %}
 
 {% block title %}{% trans "Produtos e Categorias" %} - UniFood{% endblock %}
@@ -7,74 +7,6 @@
 
 {% block extra_styles %}
 <style>
-    .products-toolbar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 16px;
-        margin-bottom: 20px;
-    }
-
-    .toolbar-actions {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-    }
-
-    .btn-dark {
-        background-color: #333;
-    }
-
-    .btn-dark:hover {
-        background-color: #1f1f1f;
-    }
-
-    .data-card {
-        background: #fff;
-        border-radius: 10px;
-        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
-        border: 1px solid #eee;
-        margin-bottom: 24px;
-        overflow: hidden;
-    }
-
-    .data-card-header {
-        padding: 18px 20px 12px;
-        border-bottom: 1px solid #eee;
-    }
-
-    .data-card-header h2 {
-        font-size: 16px;
-    }
-
-    .products-table-wrap { overflow-x: auto; }
-
-    .products-table {
-        width: 100%;
-        border-collapse: collapse;
-        text-align: left;
-    }
-
-    .products-table th {
-        background: #fafafa;
-        color: var(--text-muted);
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: .04em;
-        padding: 14px 20px;
-        text-transform: uppercase;
-        border-bottom: 1px solid #eee;
-    }
-
-    .products-table td {
-        padding: 15px 20px;
-        border-bottom: 1px solid #eee;
-        font-size: 14px;
-    }
-
-    .products-table tr:last-child td { border-bottom: 0; }
-
     .badge-cat {
         display: inline-block;
         background: #f4f5f7;
@@ -103,8 +35,8 @@
 {% endblock %}
 
 {% block content %}
-<div class="products-toolbar">
-    <div class="page-header" style="margin-bottom: 0;">
+<div class="page-toolbar">
+    <div class="page-header">
         <span class="page-title">{% trans "Gestão de cardápio" %}</span>
         <h1>{% trans "Produtos e Categorias" %}</h1>
         <p>{% trans "Gerencie os itens disponíveis e organize o catálogo da cantina." %}</p>
@@ -115,14 +47,12 @@
     </div>
 </div>
 
-{% include 'clientes/_mensagens.html' %}
-
 <section class="data-card" aria-label="Produtos ativos">
     <div class="data-card-header">
         <h2>Produtos ativos</h2>
     </div>
-    <div class="products-table-wrap">
-        <table class="products-table">
+    <div class="data-table-wrap">
+        <table class="data-table">
             <thead>
                 <tr>
                     <th scope="col">Nome do produto</th>
@@ -147,7 +77,7 @@
             </tbody>
         </table>
     </div>
-    {% include 'cantina/includes/paginacao.html' %}
+    {% include 'includes/_paginacao.html' %}
 </section>
 
 <section class="data-card" aria-label="Categorias existentes">
