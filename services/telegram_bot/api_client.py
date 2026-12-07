@@ -25,7 +25,7 @@ class UnifoodApiClient:
             'Accept': 'application/json',
         })
 
-    def _request(self, method, path, params=None, json_body=None):
+    def _request(self, method, path, params=None, json_body=None, headers=None):
         url = f'{self.base_url}{path}'
         try:
             response = self.session.request(
@@ -33,6 +33,7 @@ class UnifoodApiClient:
                 url,
                 params=params,
                 json=json_body,
+                headers=headers,
                 timeout=self.timeout,
             )
         except requests.RequestException as exc:
@@ -101,11 +102,12 @@ class UnifoodApiClient:
         )
         return dados['cliente']
 
-    def criar_pedido(self, cliente_id, itens, metodo_pagamento='PIX'):
+    def criar_pedido(self, cliente_id, itens, metodo_pagamento='PIX', idempotency_key=None):
         payload_itens = [
             {'produto_id': int(produto_id), 'quantidade': int(qtd)}
             for produto_id, qtd in itens.items()
         ]
+        headers = {'Idempotency-Key': str(idempotency_key)} if idempotency_key else None
         dados = self._request(
             'POST',
             '/pedidos/',
@@ -114,6 +116,7 @@ class UnifoodApiClient:
                 'itens': payload_itens,
                 'metodo_pagamento': metodo_pagamento,
             },
+            headers=headers,
         )
         return dados['pedido']
 

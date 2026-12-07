@@ -4,8 +4,10 @@ from decimal import Decimal
 import html
 import re
 import unicodedata
+import uuid
 
 from api_client import UnifoodApiError
+from sessions import InMemorySessionStore
 
 EMAIL_REGEX = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
@@ -104,24 +106,23 @@ def formatar_mensagem_pagamento_confirmado(dados):
 class BotHandlers:
     """Fluxo conversacional do Telegram operando exclusivamente via API REST."""
 
-    def __init__(self, api_client, telegram_client):
+    def __init__(self, api_client, telegram_client, session_store=None):
         self.api = api_client
         self.tg = telegram_client
-        self._sessoes = {}
+        # Persistência desacoplada: em produção usa Redis com TTL; em testes usa memória
+        self.session_store = session_store or InMemorySessionStore()
+        # Cache temporário válido apenas durante o processamento de um único update
+        self._sessoes_ativas = {}
 
     def limpar_sessoes(self):
-        self._sessoes.clear()
+        self._sessoes_ativas.clear()
+        self.session_store.limpar_todas()
 
     def _sessao(self, chat_id):
         chave = str(chat_id)
-        if chave not in self._sessoes:
-            self._sessoes[chave] = {
-                'etapa': None,
-                'cadastro': {},
-                'carrinho': {},
-                'acao_pendente': None,
-            }
-        return self._sessoes[chave]
+        if chave not in self._sessoes_ativas:
+            self._sessoes_ativas[chave] = self.session_store.carregar(chave)
+        return self._sessoes_ativas[chave]
 
     def _buscar_cliente(self, chat_id):
         return self.api.buscar_cliente_por_canal(chat_id, canal='telegram')
@@ -294,6 +295,8 @@ class BotHandlers:
             return
 
         sessao['carrinho'][produto_id] = atual + 1
+        # Carrinho alterado gera nova chave de idempotência na próxima confirmação
+        sessao['checkout_key'] = None
         qtd_item = sessao['carrinho'][produto_id]
         total_itens = sum(sessao['carrinho'].values())
 
@@ -357,11 +360,16 @@ class BotHandlers:
             self._enviar_carrinho(chat_id)
             return
 
+        # Chave de idempotência estável por tentativa de checkout (evita pedido duplo em retentativas)
+        if not sessao.get('checkout_key'):
+            sessao['checkout_key'] = f'tg-{chat_id}-{uuid.uuid4().hex[:16]}'
+
         try:
             pedido = self.api.criar_pedido(
                 cliente['id'],
                 carrinho,
                 metodo_pagamento=metodo_pagamento,
+                idempotency_key=sessao['checkout_key'],
             )
         except UnifoodApiError as exc:
             if exc.codigo == 'estoque_insuficiente':
@@ -383,6 +391,7 @@ class BotHandlers:
             return
 
         sessao['carrinho'].clear()
+        sessao['checkout_key'] = None
         pagamento = pedido.get('pagamento') or {}
         qr_code = (pagamento.get('qr_code') or '').strip()
         qr_code_base64 = (pagamento.get('qr_code_base64') or '').strip()
@@ -591,6 +600,7 @@ class BotHandlers:
             sessao['etapa'] = None
             sessao['cadastro'] = {}
             sessao['acao_pendente'] = None
+            sessao['checkout_key'] = None
             sessao['carrinho'].clear()
             cliente = self._buscar_cliente(chat_id)
             self._enviar_menu(
@@ -699,6 +709,7 @@ class BotHandlers:
 
         if dados == 'limpar':
             sessao['carrinho'].clear()
+            sessao['checkout_key'] = None
             self._enviar_menu(
                 chat_id,
                 self._buscar_cliente(chat_id),
@@ -743,3 +754,8 @@ class BotHandlers:
         except UnifoodApiError as exc:
             if chat_id:
                 self.tg.send_message(chat_id, f'⚠️ {exc.mensagem}')
+        finally:
+            # Persiste todas as sessões tocadas no update (renovando o TTL) e libera a RAM
+            for chave, sessao in list(self._sessoes_ativas.items()):
+                self.session_store.salvar(chave, sessao)
+            self._sessoes_ativas.clear()
