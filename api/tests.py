@@ -239,69 +239,56 @@ class ApiV1Tests(TestCase):
 
 
 class HealthEndpointTests(TestCase):
-    def test_health_sem_redis_configurado_retorna_200(self):
+    @patch('api.views.redis.Redis.from_url')
+    def test_health_cenarios_saudaveis_retornam_200(self, mock_from_url):
+        # 1) Sem Redis configurado
         with override_settings(REDIS_URL=''):
-            resp = self.client.get(reverse('api_health'))
-        self.assertEqual(resp.status_code, 200)
+            resp_sem_redis = self.client.get(reverse('api_health'))
+        self.assertEqual(resp_sem_redis.status_code, 200)
         self.assertEqual(
-            resp.json(),
-            {
-                'status': 'ok',
-                'checks': {'database': 'ok', 'redis': 'unconfigured'},
-            },
+            resp_sem_redis.json(),
+            {'status': 'ok', 'checks': {'database': 'ok', 'redis': 'unconfigured'}},
         )
 
-    @patch('api.views.redis.Redis.from_url')
-    def test_health_com_redis_ok_retorna_200(self, mock_from_url):
+        # 2) Com Redis respondendo ping
         mock_client = MagicMock()
         mock_client.ping.return_value = True
         mock_from_url.return_value = mock_client
 
         with override_settings(REDIS_URL='redis://redis:6379/0'):
-            resp = self.client.get(reverse('api_health'))
-
-        self.assertEqual(resp.status_code, 200)
+            resp_com_redis = self.client.get(reverse('api_health'))
+        self.assertEqual(resp_com_redis.status_code, 200)
         self.assertEqual(
-            resp.json(),
-            {
-                'status': 'ok',
-                'checks': {'database': 'ok', 'redis': 'ok'},
-            },
+            resp_com_redis.json(),
+            {'status': 'ok', 'checks': {'database': 'ok', 'redis': 'ok'}},
         )
         mock_client.ping.assert_called_once()
 
     @patch('api.views.redis.Redis.from_url')
-    def test_health_com_redis_offline_retorna_503(self, mock_from_url):
+    def test_health_cenarios_degradados_e_metodo_nao_permitido(self, mock_from_url):
+        # 1) Redis offline -> 503 degraded
         mock_client = MagicMock()
         mock_client.ping.side_effect = redis.ConnectionError('redis indisponivel')
         mock_from_url.return_value = mock_client
 
         with override_settings(REDIS_URL='redis://redis:6379/0'):
-            resp = self.client.get(reverse('api_health'))
-
-        self.assertEqual(resp.status_code, 503)
+            resp_redis_down = self.client.get(reverse('api_health'))
+        self.assertEqual(resp_redis_down.status_code, 503)
         self.assertEqual(
-            resp.json(),
-            {
-                'status': 'degraded',
-                'checks': {'database': 'ok', 'redis': 'error'},
-            },
+            resp_redis_down.json(),
+            {'status': 'degraded', 'checks': {'database': 'ok', 'redis': 'error'}},
         )
 
-    @patch('api.views.connection.cursor', side_effect=RuntimeError('db down'))
-    def test_health_com_banco_offline_retorna_503(self, _mock_cursor):
-        with override_settings(REDIS_URL=''):
-            resp = self.client.get(reverse('api_health'))
-
-        self.assertEqual(resp.status_code, 503)
+        # 2) Banco offline -> 503 degraded
+        with override_settings(REDIS_URL=''), patch(
+            'api.views.connection.cursor', side_effect=RuntimeError('db down')
+        ):
+            resp_db_down = self.client.get(reverse('api_health'))
+        self.assertEqual(resp_db_down.status_code, 503)
         self.assertEqual(
-            resp.json(),
-            {
-                'status': 'degraded',
-                'checks': {'database': 'error', 'redis': 'unconfigured'},
-            },
+            resp_db_down.json(),
+            {'status': 'degraded', 'checks': {'database': 'error', 'redis': 'unconfigured'}},
         )
 
-    def test_health_rejeita_post(self):
-        resp = self.client.post(reverse('api_health'))
-        self.assertEqual(resp.status_code, 405)
+        # 3) Apenas GET permitido -> POST retorna 405
+        self.assertEqual(self.client.post(reverse('api_health')).status_code, 405)

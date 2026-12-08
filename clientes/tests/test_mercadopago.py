@@ -3,7 +3,7 @@ from decimal import Decimal
 import hashlib
 import hmac
 import json
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.test import RequestFactory, TestCase, override_settings
@@ -40,6 +40,44 @@ def _assinar_webhook(secret, data_id, request_id='req-123', ts='1742505638'):
     return f'ts={ts},v1={v1}'
 
 
+def _payload_order_mp(
+    order_id,
+    status='action_required',
+    qr_code='',
+    qr_code_base64='',
+    ticket_url='',
+    external_reference=None,
+):
+    """Monta resposta mockada da Orders API (/v1/orders) com dados Pix opcionais."""
+    pm = {'id': 'pix', 'type': 'bank_transfer'}
+    if qr_code:
+        pm['qr_code'] = qr_code
+    if qr_code_base64:
+        pm['qr_code_base64'] = qr_code_base64
+    if ticket_url:
+        pm['ticket_url'] = ticket_url
+
+    payload = {
+        'id': order_id,
+        'status': status,
+        'transactions': {'payments': [{'id': 'PAYTST01', 'status': status, 'payment_method': pm}]},
+    }
+    if external_reference is not None:
+        payload['external_reference'] = str(external_reference)
+    return payload
+
+
+def _simular_cobranca_pix(external_id, qr_code, qr_code_base64='ZmFrZQ=='):
+    def _preencher(pedido):
+        pag = pedido.pagamento
+        pag.external_id = external_id
+        pag.qr_code = qr_code
+        pag.qr_code_base64 = qr_code_base64
+        pag.save()
+        return pag
+    return _preencher
+
+
 class MercadoPagoServiceTests(TestCase):
     def setUp(self):
         self.categoria = Categoria.objects.create(nome='Salgados')
@@ -73,25 +111,14 @@ class MercadoPagoServiceTests(TestCase):
     @patch('clientes.services.mercadopago.urllib.request.urlopen')
     def test_criar_cobranca_pix_envia_idempotency_key_e_salva_dados(self, mock_urlopen):
         png_b64 = base64.b64encode(b'\x89PNG\r\n\x1a\nfake').decode('ascii')
-        mock_urlopen.return_value = _FakeHttpResponse({
-            'id': 'ORDTST01M96QQ7ACWZN3JSK5HTDK2Q7D',
-            'status': 'action_required',
-            'transactions': {
-                'payments': [
-                    {
-                        'id': 'PAYTST01',
-                        'status': 'action_required',
-                        'payment_method': {
-                            'id': 'pix',
-                            'type': 'bank_transfer',
-                            'qr_code': '00020126580014BR.GOV.BCB.PIX-MOCK',
-                            'qr_code_base64': png_b64,
-                            'ticket_url': 'https://www.mercadopago.com.br/payments/987654321/ticket',
-                        },
-                    }
-                ]
-            },
-        })
+        mock_urlopen.return_value = _FakeHttpResponse(
+            _payload_order_mp(
+                'ORDTST01M96QQ7ACWZN3JSK5HTDK2Q7D',
+                qr_code='00020126580014BR.GOV.BCB.PIX-MOCK',
+                qr_code_base64=png_b64,
+                ticket_url='https://www.mercadopago.com.br/payments/987654321/ticket',
+            )
+        )
 
         pag = criar_cobranca_pix(self.pedido)
         self.assertEqual(pag.external_id, 'ORDTST01M96QQ7ACWZN3JSK5HTDK2Q7D')
@@ -123,40 +150,22 @@ class MercadoPagoServiceTests(TestCase):
     def test_criar_cobranca_pix_aguarda_qr_assincrono_e_retenta_em_409(
         self, mock_req, mock_consultar, _mock_sleep,
     ):
+        sem_qr = _payload_order_mp('ORD-ASYNC-1')
+        com_qr = _payload_order_mp(
+            'ORD-ASYNC-1',
+            qr_code='000201PIX-ASYNC',
+            qr_code_base64='ZmFrZQ==',
+            ticket_url='https://www.mercadopago.com.br/sandbox/ticket',
+        )
         mock_req.side_effect = [
             ErroMercadoPago(
                 'Mercado Pago retornou HTTP 409.',
                 status_code=409,
                 payload={'errors': [{'code': 'order_inconsistent_state'}]},
             ),
-            {
-                'id': 'ORD-ASYNC-1',
-                'status': 'action_required',
-                'transactions': {'payments': [{'status': 'action_required', 'payment_method': {'id': 'pix'}}]},
-            },
+            sem_qr,
         ]
-        mock_consultar.side_effect = [
-            {
-                'id': 'ORD-ASYNC-1',
-                'status': 'action_required',
-                'transactions': {'payments': [{'status': 'action_required', 'payment_method': {'id': 'pix'}}]},
-            },
-            {
-                'id': 'ORD-ASYNC-1',
-                'status': 'action_required',
-                'transactions': {
-                    'payments': [{
-                        'status': 'action_required',
-                        'payment_method': {
-                            'id': 'pix',
-                            'qr_code': '000201PIX-ASYNC',
-                            'qr_code_base64': 'ZmFrZQ==',
-                            'ticket_url': 'https://www.mercadopago.com.br/sandbox/ticket',
-                        },
-                    }]
-                },
-            },
-        ]
+        mock_consultar.side_effect = [sem_qr, com_qr]
 
         pag = criar_cobranca_pix(self.pedido, max_tentativas_qr=3, intervalo_qr_segundos=0)
         self.assertEqual(mock_req.call_count, 2)
@@ -183,9 +192,7 @@ class MercadoPagoServiceTests(TestCase):
             HTTP_X_REQUEST_ID='req-abc',
         )
         self.assertFalse(validar_assinatura_webhook(req_invalida, data_id='999888'))
-
-        req_sem_header = rf.post('/api/v1/webhooks/mercadopago/?data.id=999888')
-        self.assertFalse(validar_assinatura_webhook(req_sem_header, data_id='999888'))
+        self.assertFalse(validar_assinatura_webhook(rf.post('/api/v1/webhooks/mercadopago/?data.id=999888'), data_id='999888'))
 
     @patch('clientes.services.pedidos.publicar_evento_pagamento_confirmado')
     def test_confirmar_pagamento_idempotente_e_recusar_nao_reverte(self, mock_publicar):
@@ -196,11 +203,9 @@ class MercadoPagoServiceTests(TestCase):
         self.assertIsNotNone(self.pagamento.confirmado_em)
         self.assertEqual(mock_publicar.call_count, 1)
 
-        # Segunda confirmação não altera nem republica evento
+        # Segunda confirmação não altera nem republica evento; recusar não reverte confirmado
         self.assertFalse(confirmar_pagamento(self.pagamento, external_id='555'))
         self.assertEqual(mock_publicar.call_count, 1)
-
-        # Recusar não reverte pagamento já confirmado
         self.assertFalse(recusar_pagamento(self.pagamento))
         self.pagamento.refresh_from_db()
         self.assertEqual(self.pagamento.status, 'confirmado')
@@ -239,16 +244,33 @@ class WebhookMercadoPagoApiTests(TestCase):
         )
         self.webhook_url = reverse('api_webhook_mercadopago')
 
-    @override_settings(MERCADOPAGO_WEBHOOK_SECRET='secret-webhook')
-    def test_webhook_rejeita_assinatura_invalida_com_401(self):
-        resp = self.client.post(
-            f'{self.webhook_url}?data.id=777111',
-            data=json.dumps({'type': 'payment', 'data': {'id': '777111'}}),
-            content_type='application/json',
-            HTTP_X_SIGNATURE='ts=1,v1=errada',
-            HTTP_X_REQUEST_ID='req-1',
-        )
-        self.assertEqual(resp.status_code, 401)
+    def _post_webhook(self, payload, query='', **headers):
+        url = f'{self.webhook_url}?{query}' if query else self.webhook_url
+        return self.client.post(url, data=json.dumps(payload), content_type='application/json', **headers)
+
+    def test_webhook_trata_assinatura_invalida_topico_ignorado_e_falha_origem(self):
+        # 1) Assinatura inválida -> 401
+        with override_settings(MERCADOPAGO_WEBHOOK_SECRET='secret-webhook'):
+            resp_401 = self._post_webhook(
+                {'type': 'payment', 'data': {'id': '777111'}},
+                query='data.id=777111',
+                HTTP_X_SIGNATURE='ts=1,v1=errada',
+                HTTP_X_REQUEST_ID='req-1',
+            )
+        self.assertEqual(resp_401.status_code, 401)
+
+        # 2) Tópico irrelevante -> 200 ignorado (evita retries infinitos)
+        with override_settings(MERCADOPAGO_WEBHOOK_SECRET=''):
+            resp_ign = self._post_webhook({'type': 'merchant_order', 'data': {'id': '123'}})
+        self.assertEqual(resp_ign.status_code, 200)
+        self.assertTrue(resp_ign.json()['ignorado'])
+
+        # 3) Falha ao consultar origem -> 502 (MP retenta depois)
+        with override_settings(MERCADOPAGO_ACCESS_TOKEN='APP_USR-test', MERCADOPAGO_WEBHOOK_SECRET=''), patch(
+            'clientes.services.mercadopago.consultar_cobranca', side_effect=ErroMercadoPago('timeout')
+        ):
+            resp_502 = self._post_webhook({'type': 'payment', 'data': {'id': '777111'}})
+        self.assertEqual(resp_502.status_code, 502)
 
     @override_settings(
         MERCADOPAGO_ACCESS_TOKEN='APP_USR-test',
@@ -259,35 +281,22 @@ class WebhookMercadoPagoApiTests(TestCase):
     def test_webhook_aprovado_confirma_idempotente_e_publica_evento_uma_vez(
         self, mock_consultar, mock_publicar,
     ):
-        mock_consultar.return_value = {
-            'id': 'ORD777111',
-            'status': 'processed',
-            'external_reference': str(self.pedido.id),
-            'transactions': {'payments': [{'status': 'processed'}]},
-        }
+        mock_consultar.return_value = _payload_order_mp(
+            'ORD777111', status='processed', external_reference=self.pedido.id,
+        )
         sig = _assinar_webhook('secret-webhook', 'ORD777111', request_id='req-1')
         headers = {'HTTP_X_SIGNATURE': sig, 'HTTP_X_REQUEST_ID': 'req-1'}
-        payload = json.dumps({'type': 'order', 'action': 'order.processed', 'data': {'id': 'ORD777111'}})
+        payload = {'type': 'order', 'action': 'order.processed', 'data': {'id': 'ORD777111'}}
 
-        resp1 = self.client.post(
-            f'{self.webhook_url}?data.id=ORD777111',
-            data=payload,
-            content_type='application/json',
-            **headers,
-        )
+        resp1 = self._post_webhook(payload, query='data.id=ORD777111', **headers)
         self.assertEqual(resp1.status_code, 200)
         self.assertTrue(resp1.json()['alterado'])
         self.pagamento.refresh_from_db()
         self.assertEqual(self.pagamento.status, 'confirmado')
         self.assertEqual(mock_publicar.call_count, 1)
 
-        # Reenvio duplicado do mesmo webhook -> 200, idempotente, sem segundo evento
-        resp2 = self.client.post(
-            f'{self.webhook_url}?data.id=ORD777111',
-            data=payload,
-            content_type='application/json',
-            **headers,
-        )
+        # Reenvio duplicado -> 200, idempotente, sem segundo evento
+        resp2 = self._post_webhook(payload, query='data.id=ORD777111', **headers)
         self.assertEqual(resp2.status_code, 200)
         self.assertFalse(resp2.json()['alterado'])
         self.assertEqual(mock_publicar.call_count, 1)
@@ -295,53 +304,17 @@ class WebhookMercadoPagoApiTests(TestCase):
     @override_settings(MERCADOPAGO_ACCESS_TOKEN='APP_USR-test', MERCADOPAGO_WEBHOOK_SECRET='')
     @patch('clientes.services.mercadopago.consultar_cobranca')
     def test_webhook_preenche_qr_code_assincrono_quando_estava_vazio(self, mock_consultar):
-        mock_consultar.return_value = {
-            'id': '777111',
-            'status': 'action_required',
-            'external_reference': str(self.pedido.id),
-            'transactions': {
-                'payments': [{
-                    'status': 'action_required',
-                    'payment_method': {
-                        'id': 'pix',
-                        'qr_code': '000201PIX-VIA-WEBHOOK',
-                        'qr_code_base64': 'ZmFrZV93ZWJob29r',
-                    },
-                }]
-            },
-        }
-        resp = self.client.post(
-            f'{self.webhook_url}?data.id=777111&type=order',
-            data=json.dumps({'type': 'order', 'data': {'id': '777111'}}),
-            content_type='application/json',
+        mock_consultar.return_value = _payload_order_mp(
+            '777111',
+            external_reference=self.pedido.id,
+            qr_code='000201PIX-VIA-WEBHOOK',
+            qr_code_base64='ZmFrZV93ZWJob29r',
         )
+        resp = self._post_webhook({'type': 'order', 'data': {'id': '777111'}}, query='data.id=777111&type=order')
         self.assertEqual(resp.status_code, 200)
         self.pagamento.refresh_from_db()
         self.assertEqual(self.pagamento.qr_code, '000201PIX-VIA-WEBHOOK')
         self.assertEqual(self.pagamento.qr_code_base64, 'ZmFrZV93ZWJob29r')
-
-    @override_settings(MERCADOPAGO_WEBHOOK_SECRET='')
-    def test_webhook_ignora_topico_nao_payment_com_200(self):
-        resp = self.client.post(
-            self.webhook_url,
-            data=json.dumps({'type': 'merchant_order', 'data': {'id': '123'}}),
-            content_type='application/json',
-        )
-        self.assertEqual(resp.status_code, 200)
-        self.assertTrue(resp.json()['ignorado'])
-
-    @override_settings(
-        MERCADOPAGO_ACCESS_TOKEN='APP_USR-test',
-        MERCADOPAGO_WEBHOOK_SECRET='',
-    )
-    @patch('clientes.services.mercadopago.consultar_cobranca', side_effect=ErroMercadoPago('timeout'))
-    def test_webhook_retorna_502_se_consulta_na_origem_falhar(self, _mock_consultar):
-        resp = self.client.post(
-            self.webhook_url,
-            data=json.dumps({'type': 'payment', 'data': {'id': '777111'}}),
-            content_type='application/json',
-        )
-        self.assertEqual(resp.status_code, 502)
 
     @override_settings(
         UNIFOOD_API_KEY='chave-teste',
@@ -349,25 +322,15 @@ class WebhookMercadoPagoApiTests(TestCase):
     )
     @patch('api.views.criar_cobranca_pix')
     def test_criar_pedido_api_gera_pix_e_degrada_graciosamente_se_mp_falhar(self, mock_pix):
-        def preencher_pix(pedido):
-            pag = pedido.pagamento
-            pag.external_id = 'mp-123'
-            pag.qr_code = '000201PIX-API'
-            pag.qr_code_base64 = 'ZmFrZQ=='
-            pag.save()
-            return pag
-
-        mock_pix.side_effect = preencher_pix
+        body = json.dumps({
+            'cliente_id': self.cliente.id,
+            'itens': [{'produto_id': self.produto.id, 'quantidade': 1}],
+            'metodo_pagamento': 'PIX',
+        })
+        mock_pix.side_effect = _simular_cobranca_pix('mp-123', '000201PIX-API')
 
         resp_ok = self.client.post(
-            reverse('api_criar_pedido'),
-            data=json.dumps({
-                'cliente_id': self.cliente.id,
-                'itens': [{'produto_id': self.produto.id, 'quantidade': 1}],
-                'metodo_pagamento': 'PIX',
-            }),
-            content_type='application/json',
-            HTTP_X_API_KEY='chave-teste',
+            reverse('api_criar_pedido'), data=body, content_type='application/json', HTTP_X_API_KEY='chave-teste',
         )
         self.assertEqual(resp_ok.status_code, 201)
         dados = resp_ok.json()
@@ -377,14 +340,7 @@ class WebhookMercadoPagoApiTests(TestCase):
         # Se o Mercado Pago falhar, o pedido ainda é criado com aviso
         mock_pix.side_effect = ErroMercadoPago('fora do ar')
         resp_degradado = self.client.post(
-            reverse('api_criar_pedido'),
-            data=json.dumps({
-                'cliente_id': self.cliente.id,
-                'itens': [{'produto_id': self.produto.id, 'quantidade': 1}],
-                'metodo_pagamento': 'PIX',
-            }),
-            content_type='application/json',
-            HTTP_X_API_KEY='chave-teste',
+            reverse('api_criar_pedido'), data=body, content_type='application/json', HTTP_X_API_KEY='chave-teste',
         )
         self.assertEqual(resp_degradado.status_code, 201)
         self.assertIn('aviso_pagamento', resp_degradado.json())
@@ -413,23 +369,11 @@ class FluxoWebPagamentoPixEBalcaoTests(TestCase):
     @override_settings(MERCADOPAGO_ACCESS_TOKEN='APP_USR-test')
     @patch('clientes.views.criar_cobranca_pix')
     def test_checkout_pix_gera_cobranca_e_exibe_qrcode_na_web(self, mock_pix):
-        def preencher_pix(pedido):
-            pag = pedido.pagamento
-            pag.external_id = '999000'
-            pag.qr_code = '000201PIX-WEB-TEST'
-            pag.qr_code_base64 = 'ZmFrZXBuZw=='
-            pag.save()
-            return pag
-
-        mock_pix.side_effect = preencher_pix
+        mock_pix.side_effect = _simular_cobranca_pix('999000', '000201PIX-WEB-TEST', 'ZmFrZXBuZw==')
         self.client.force_login(self.user_ana)
         self.client.post(reverse('carrinho_adicionar', args=[self.produto.id]))
 
-        resp = self.client.post(
-            reverse('carrinho_finalizar'),
-            {'metodo_pagamento': 'PIX'},
-            follow=True,
-        )
+        resp = self.client.post(reverse('carrinho_finalizar'), {'metodo_pagamento': 'PIX'}, follow=True)
         pedido = Pedido.objects.get()
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(pedido.pagamento.metodo, 'PIX')
@@ -448,11 +392,7 @@ class FluxoWebPagamentoPixEBalcaoTests(TestCase):
         self.client.force_login(self.user_ana)
         self.client.post(reverse('carrinho_adicionar', args=[self.produto.id]))
 
-        resp = self.client.post(
-            reverse('carrinho_finalizar'),
-            {'metodo_pagamento': 'Balcão'},
-            follow=True,
-        )
+        resp = self.client.post(reverse('carrinho_finalizar'), {'metodo_pagamento': 'Balcão'}, follow=True)
         pedido = Pedido.objects.get()
         mock_pix.assert_not_called()
         self.assertEqual(pedido.pagamento.metodo, 'Balcão')
@@ -467,8 +407,7 @@ class FluxoWebPagamentoPixEBalcaoTests(TestCase):
 
         # Aluno comum não pode confirmar pagamento
         self.client.force_login(self.user_ana)
-        resp_aluno = self.client.post(url)
-        self.assertRedirects(resp_aluno, reverse('cardapio_cliente'))
+        self.assertRedirects(self.client.post(url), reverse('cardapio_cliente'))
         pag.refresh_from_db()
         self.assertEqual(pag.status, 'pendente')
 

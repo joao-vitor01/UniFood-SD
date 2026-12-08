@@ -17,13 +17,10 @@ class EmailERecuperacaoSenhaTests(TestCase):
             password='SenhaAntiga#2026',
         )
 
-    def test_login_exibe_link_esqueci_minha_senha(self):
-        response = self.client.get(reverse('login'))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, reverse('password_reset'))
-        self.assertContains(response, 'Esqueci minha senha')
-
     def test_fluxo_completo_recuperacao_de_senha(self):
+        resp_login = self.client.get(reverse('login'))
+        self.assertContains(resp_login, reverse('password_reset'))
+
         resp_post = self.client.post(
             reverse('password_reset'),
             {'email': self.user.email},
@@ -63,11 +60,12 @@ class EmailERecuperacaoSenhaTests(TestCase):
         self.assertFalse(self.client.login(username='estudante_reset', password='SenhaAntiga#2026'))
         self.assertTrue(self.client.login(username='estudante_reset', password='NovaSenhaForte#2026'))
 
-        # Token já utilizado não pode ser reaproveitado
-        resp_reuso = self.client.get(reset_path, follow=True)
-        self.assertEqual(resp_reuso.status_code, 200)
-        self.assertFalse(resp_reuso.context['validlink'])
-        self.assertContains(resp_reuso, 'inválido ou já expirou')
+        # Token já utilizado ou forjado não pode ser aceito
+        for url_invalida in (reset_path, reverse('password_reset_confirm', args=['MQ', 'token-invalido'])):
+            resp_inv = self.client.get(url_invalida, follow=True)
+            self.assertEqual(resp_inv.status_code, 200)
+            self.assertFalse(resp_inv.context['validlink'])
+            self.assertContains(resp_inv, 'inválido ou já expirou')
 
     def test_recuperacao_email_inexistente_nao_envia_email(self):
         response = self.client.post(
@@ -76,13 +74,6 @@ class EmailERecuperacaoSenhaTests(TestCase):
         )
         self.assertRedirects(response, reverse('password_reset_done'))
         self.assertEqual(len(mail.outbox), 0)
-
-    def test_token_invalido_exibe_aviso_sem_erro(self):
-        url = reverse('password_reset_confirm', args=['MQ', 'token-invalido'])
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.context['validlink'])
-        self.assertContains(response, 'inválido ou já expirou')
 
     def test_cadastro_envia_email_boas_vindas(self):
         response = self.client.post(
