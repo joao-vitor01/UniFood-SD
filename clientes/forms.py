@@ -4,7 +4,12 @@ from .models import Cliente, formatar_cpf
 
 class CadastroClienteForm(forms.ModelForm):
     username = forms.CharField(label="Usuário (Login)", max_length=150)
-    senha = forms.CharField(label="Senha", widget=forms.PasswordInput)
+    senha = forms.CharField(
+        label="Senha",
+        min_length=8,
+        error_messages={"min_length": "A senha deve ter no mínimo 8 caracteres."},
+        widget=forms.PasswordInput,
+    )
     confirmar_senha = forms.CharField(label="Confirmar Senha", widget=forms.PasswordInput)
 
     class Meta:

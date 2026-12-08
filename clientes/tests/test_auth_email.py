@@ -105,6 +105,24 @@ class EmailERecuperacaoSenhaTests(TestCase):
         self.assertEqual(mail.outbox[0].alternatives[0][1], 'text/html')
         self.assertIn('Acessar o UniFood', mail.outbox[0].alternatives[0][0])
 
+    def test_cadastro_rejeita_senha_com_menos_de_oito_caracteres(self):
+        response = self.client.post(
+            reverse('cadastrar_cliente'),
+            {
+                'nome': 'Fernanda Costa',
+                'cpf': '529.982.247-25',
+                'email': 'fernanda@univasf.edu.br',
+                'username': 'fernanda_costa',
+                'senha': '1234567',
+                'confirmar_senha': '1234567',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'A senha deve ter no mínimo 8 caracteres.')
+        self.assertContains(response, 'minlength="8"')
+        self.assertFalse(User.objects.filter(username='fernanda_costa').exists())
+
     def test_cadastro_vincula_conta_web_a_cliente_criado_pelo_telegram(self):
         cliente_tg = Cliente.objects.create(
             nome='Alan Telegram',
