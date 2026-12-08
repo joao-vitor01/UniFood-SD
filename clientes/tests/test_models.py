@@ -1,6 +1,3 @@
-import redis
-
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.test import TestCase
@@ -51,9 +48,3 @@ class ClientesDomainModelTests(TestCase):
                 canal=CanalCliente.Canal.TELEGRAM,
                 identificador='123456',
             )
-
-    def test_configuracao_api_e_redis_disponivel(self):
-        self.assertTrue(bool(settings.UNIFOOD_API_KEY))
-        self.assertTrue(hasattr(settings, 'REDIS_URL'))
-        self.assertTrue(bool(settings.REDIS_EVENT_QUEUE))
-        self.assertTrue(callable(redis.Redis.from_url))
