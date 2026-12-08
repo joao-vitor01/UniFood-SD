@@ -43,7 +43,7 @@
         </div>
 
         <div class="form-group">
-            <label for="{{ form.email.id_for_label }}">E-mail Acadêmico</label>
+            <label for="{{ form.email.id_for_label }}">E-mail</label>
             {{ form.email }}
             {% if form.email.errors %}
                 <div class="field-error">{{ form.email.errors.0 }}</div>
@@ -68,6 +68,22 @@
 
         <button type="submit" class="btn-submit">Finalizar Cadastro</button>
     </form>
+
+    <script>
+        const campoSenha = document.getElementById("id_senha");
+
+        if (campoSenha) {
+            const atualizarMensagemSenha = () => {
+                const senhaCurta = campoSenha.value.length > 0 && campoSenha.value.length < 8;
+                campoSenha.setCustomValidity(
+                    senhaCurta ? "A senha deve ter no mínimo 8 caracteres." : ""
+                );
+            };
+
+            campoSenha.addEventListener("input", atualizarMensagemSenha);
+            campoSenha.addEventListener("invalid", atualizarMensagemSenha);
+        }
+    </script>
 {% endblock %}
 
 {% block footer %}
