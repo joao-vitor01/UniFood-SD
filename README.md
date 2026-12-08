@@ -136,7 +136,7 @@ flowchart LR
 
 2. **Subir todos os serviços (`web`, `bot`, `db`, `redis`, `pgadmin`):**
    ```bash
-   docker compose up --build
+   docker compose up -d --build
    ```
 
 3. **Aplicar migrações, popular cardápio inicial e criar superusuário (primeira execução):**
@@ -155,6 +155,9 @@ flowchart LR
 
 ### Comandos úteis
 ```bash
+# Acompanhar logs em tempo real (web e bot)
+docker compose logs -f web bot
+
 # Parar containers mantendo volumes de dados
 docker compose down
 
@@ -165,14 +168,24 @@ msgfmt --check -o locale/en/LC_MESSAGES/django.mo locale/en/LC_MESSAGES/django.p
 docker compose exec web python popular_bd.py
 ```
 
+### Validação rápida da API REST (local)
+```bash
+# Healthcheck público (PostgreSQL + Redis)
+curl -s http://localhost:8000/api/v1/health/
+
+# Endpoint protegido: sem X-API-Key retorna 401; com a chave dev retorna o cardápio
+curl -i http://localhost:8000/api/v1/cardapio/
+curl -s -H "X-API-Key: unifood-dev-api-key" http://localhost:8000/api/v1/cardapio/
+```
+
 ---
 
 ## Testes Automatizados
 
-O projeto possui **91 testes automatizados** divididos entre o Core Django (80) e o serviço independente do Bot Telegram (11):
+O projeto possui **84 testes automatizados** divididos entre o Core Django (73) e o serviço independente do Bot Telegram (11):
 
 ```bash
-# Core Django (checks + verificação de migrações + 80 testes)
+# Core Django (checks + verificação de migrações + 73 testes)
 docker compose run --rm --no-deps -e DATABASE_URL= web sh -c \
   "python manage.py check && python manage.py makemigrations --check --dry-run && python manage.py test -v 1"
 
@@ -187,3 +200,17 @@ docker compose run --rm --no-deps bot python -m unittest discover -s tests -v
 - **CI (`.github/workflows/ci.yml`):** executa automaticamente checks do Django, validação de migrações e todas as suítes de testes do Core e do Bot em todo `push` ou `pull_request` para `develop` e `main`.
 - **CD (`.github/workflows/deploy.yml`):** a cada merge na `main`, valida os testes, conecta via SSH à VM Ubuntu na Azure (`vm-unifood`), atualiza o repositório, executa `docker compose -f docker-compose.prod.yaml up -d --build` (o `entrypoint.sh` aplica migrações, `collectstatic` e `seed_cardapio` idempotente automaticamente) e executa smoke test HTTPS em `/api/v1/health/`.
 - **Fluxo de branches:** desenvolvimento e integrações na `develop`; entregas para produção exclusivamente via Pull Request `develop` → `main`.
+
+### Comandos de operação da stack de produção
+```bash
+# Subir ou atualizar todos os serviços com TLS (Caddy) e redes isoladas
+docker compose -f docker-compose.prod.yaml up -d --build --wait
+
+# Verificar saúde dos containers e logs em tempo real
+docker compose -f docker-compose.prod.yaml ps
+docker compose -f docker-compose.prod.yaml logs -f --tail=30 web bot
+
+# Inspecionar isolamento de redes (frontend: apenas Caddy; backend: serviços internos)
+docker network inspect unifood_frontend --format '{{range .Containers}}{{.Name}} {{end}}'
+docker network inspect unifood_backend --format '{{range .Containers}}{{.Name}} {{end}}'
+```
